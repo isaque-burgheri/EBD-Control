@@ -53,10 +53,6 @@ Pontuação (marcação rápida) e ranking dos alunos por trimestre:
       <img src="docs/screenshots/pontuacao-claro.png" width="250"><br>
       <sub><b>Pontuação · marcar pontos</b></sub>
     </td>
-    <td align="center">
-      <img src="docs/screenshots/ranking-claro.png" width="250"><br>
-      <sub><b>Ranking · pódio do trimestre</b></sub>
-    </td>
   </tr>
 </table>
 
@@ -90,7 +86,7 @@ Pontuação (marcação rápida) e ranking dos alunos por trimestre:
 O fluxo [Gerar APK](../../actions/workflows/gerar-apk.yml) roda ao alterar o app,
 o Gradle ou o próprio fluxo na branch `master`. Também pode ser iniciado em
 **Actions → Gerar APK → Run workflow**. O ZIP com o APK fica em **Artifacts** por 14 dias.
-Mudanças apenas na documentação ou no mural não disparam a compilação.
+Mudanças apenas na documentação não disparam a compilação.
 
 Sem assinatura configurada, gera uma instalação de teste separada (`com.ebd.controle.debug`,
 versão com sufixo `-teste`), com dados próprios. Ela não atualiza o app principal.
@@ -270,37 +266,7 @@ transparência ao que entrou e ao que foi repassado ao diretor.
 > "É professor"**. Desmarcar tira a pessoa da lista sem apagar o que ela já
 > contribuiu — o histórico volta se ela for marcada de novo.
 
-## 8. Mural público do ranking (GitHub Pages)
-
-O ranking pode ir ao ar numa página que qualquer pessoa acessa, sem backend e sem custo.
-
-Quem calcula o ranking é o próprio Apps Script, pelo endpoint
-`?ranking=1&ano=&trimestre=`. Um workflow do GitHub Actions
-([`.github/workflows/publicar-ranking.yml`](.github/workflows/publicar-ranking.yml))
-busca os quatro trimestres, grava os JSONs ao lado de [`site/index.html`](site/index.html)
-e publica tudo no Pages.
-
-**Configuração (uma vez):**
-
-1. **Settings → Secrets and variables → Actions → New repository secret**
-   Nome `EBD_APPS_SCRIPT_URL`, valor: a URL `/exec` da implantação.
-2. **Settings → Pages → Source: GitHub Actions**.
-3. **Actions → Publicar ranking → Run workflow**, para a primeira publicação.
-
-**Quando atualiza:** domingo, de 8h05 às 12h55, a cada 10 minutos; e todo dia às 18h05.
-A própria página confere se há publicação nova a cada minuto, então um mural numa TV
-se atualiza sozinho. O cron do GitHub é melhor esforço e costuma atrasar alguns
-minutos — conte com uma defasagem real de 10 a 25 minutos.
-
-> **Por que a URL fica num segredo, e não na página:** `doGet` sem parâmetro devolve a
-> planilha inteira — telefones e datas de nascimento dos membros inclusive. Publicar a
-> URL entregaria tudo isso a quem abrisse o código-fonte. Só o recorte do ranking (nome,
-> classe, pontos e faltas) chega ao ar.
-
-> Para pôr os logotipos, coloque `logo-igreja.png` e `logo-ebd.png` dentro de `site/`.
-> O workflow copia, e a página os esconde sozinha se não existirem.
-
-## 9. Aparência (tema claro e escuro)
+## 8. Aparência (tema claro e escuro)
 - Toggle em **Configurações → Aparência → Tema Escuro**.
 - **Tema claro — _branco editorial_**: fundo branco quente com um leve degradê
   "papel", cards de borda fina e cantos arredondados, **preto quente (#1A1615)**
@@ -315,14 +281,14 @@ minutos — conte com uma defasagem real de 10 a 25 minutos.
   *kickers* em **Geist**.
 - Fontes embarcadas no APK (`res/font/`), sob a SIL Open Font License.
 
-## 10. Personalização rápida
+## 9. Personalização rápida
 - Nome do app: `app/src/main/res/values/strings.xml`.
 - Cores e tipografia: `app/src/main/java/com/ebd/controle/ui/theme/Theme.kt`.
 - Componentes visuais (cards, gráfico): `ui/components/Components.kt`.
 - Layout da tela inicial: `ui/screens/DashboardScreen.kt`.
 - Pacote/ID do app: `com.ebd.controle` (em `app/build.gradle.kts`).
 
-## 11. Estrutura do projeto
+## 10. Estrutura do projeto
 ```
 ├── app/src/main/
 │   ├── java/com/ebd/controle/
@@ -345,8 +311,6 @@ minutos — conte com uma defasagem real de 10 a 25 minutos.
 ├── appscript/Code.gs              # backend da sincronização (Google Apps Script)
 ├── keystore.properties.exemplo    # modelo da config de assinatura (o real fica fora do git)
 ├── CLAUDE.md                      # decisões de projeto e armadilhas conhecidas
-├── site/index.html                # mural público do ranking (GitHub Pages)
-├── ranking-impressao.html         # mural para uso interno, com a URL colada à mão
 └── docs/ANALISE.md                # diagnóstico técnico e ordem de trabalho
 ```
 
@@ -362,7 +326,7 @@ minutos — conte com uma defasagem real de 10 a 25 minutos.
 > integridade de dados encontrados em agosto/2026, o que já foi corrigido e o que
 > continua em aberto. Vale a leitura antes de mexer na camada de sincronização.
 
-## 12. Se o Gradle Sync falhar por versão
+## 11. Se o Gradle Sync falhar por versão
 - Aceite as sugestões de atualização do Android Studio (AGP Upgrade Assistant).
 - Versões usadas: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.10.01,
   Room 2.6.1, KSP 2.0.21-1.0.25.
@@ -371,7 +335,7 @@ minutos — conte com uma defasagem real de 10 a 25 minutos.
   mais recente da série 2.x.
 - **`minSdk` é 26** (Android 8.0+), exigido pelas fontes variáveis do tema.
 
-## 13. Créditos
+## 12. Créditos
 - **Geist** — Vercel, sob a SIL Open Font License 1.1.
 - **Playfair Display** — Claus Eggers Sørensen, sob a SIL Open Font License 1.1.
 - Ícones no estilo Material Symbols (Google), sob a Apache License 2.0.

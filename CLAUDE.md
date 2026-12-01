@@ -42,8 +42,8 @@ Room local + sincronização de mão dupla com uma planilha, via Apps Script
   errado desalinha `updatedAt`/`deleted` silenciosamente. Toda mudança de schema
   precisa de uma função `MIGRAR_PARA_Vn` no `Code.gs`, que o usuário roda uma vez.
 - A URL `/exec` é **secreta**: `doGet` sem parâmetro devolve a planilha inteira, com
-  telefones e datas de nascimento. Só o recorte `?ranking=1` é público (é o que
-  alimenta o mural no GitHub Pages).
+  telefones e datas de nascimento. Não há recorte público: o mural na web foi
+  descontinuado. O ranking existe só dentro do app.
 
 Nada chama a sincronização diretamente. O `SyncManager` observa o `InvalidationTracker`
 do Room e dispara ~2,5 s depois de qualquer gravação, no foreground e a cada 15 min.

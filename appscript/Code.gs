@@ -8,9 +8,7 @@
  *       criterios, pontos, visitantes.
  *
  * doGet:
- *   - sem parâmetros            -> devolve TODAS as tabelas (usado pelo app)
- *   - ?ranking=1&ano=&trimestre -> devolve o ranking já calculado
- *     (todos os alunos ativos, mesmo com 0 pontos) para a folha de impressão.
+ *   - devolve TODAS as tabelas. A URL /exec é secreta.
  *
  * PARA APLICAR MUDANÇAS (siga nesta ordem):
  * 0) Faça uma cópia da planilha (Arquivo -> Fazer uma cópia). Rede de segurança.
@@ -132,14 +130,8 @@ var FORMATO_TEXTO   = 'General';   // o resto: sem formatação, para 0/1 contin
 
 /* ===================== ENDPOINTS ===================== */
 
-function doGet(e) {
-  // Modo ranking (folha de impressão): ?ranking=1&ano=2026&trimestre=3
-  if (e && e.parameter && e.parameter.ranking) {
-    var ano = Number(e.parameter.ano) || (new Date()).getFullYear();
-    var tri = Number(e.parameter.trimestre) || trimestreAtual_();
-    return json_(calcularRanking_(ano, tri));
-  }
-  // Modo padrão (app): devolve tudo.
+function doGet() {
+  // Devolve tudo, para o app.
   return json_(lerTudo_());
 }
 
@@ -518,116 +510,4 @@ function MIGRAR_PARA_V4() {
   aba_('contribuicoes');
 
   ss.toast('Planilha pronta: coluna Professor e aba contribuicoes.', 'EBD Sync', 6);
-}
-
-/* ===================== RANKING PARA IMPRESSÃO ===================== */
-
-/** Trimestre atual (1..4) a partir do mês de hoje. */
-function trimestreAtual_() {
-  var m = (new Date()).getMonth(); // 0..11
-  return Math.floor(m / 3) + 1;
-}
-
-/** Início (inclusivo) e fim (exclusivo) do trimestre, em ms. */
-function faixaTrimestre_(ano, tri) {
-  var mesIni = (tri - 1) * 3;          // 0,3,6,9
-  var ini = new Date(ano, mesIni, 1).getTime();
-  var fim = new Date(ano, mesIni + 3, 1).getTime();
-  return { ini: ini, fim: fim };
-}
-
-/**
- * Calcula o ranking do trimestre.
- * Retorna: { ano, trimestre, geradoEm, total, linhas:[{pos,nome,classe,pontos,faltas,especial}] }
- * Inclui TODOS os alunos ativos, mesmo com 0 pontos.
- *
- * Faltas são contadas POR DOMINGO, não por linha: quem consta na lista de
- * presença de mais de uma classe no mesmo dia (ex.: professor que também
- * aparece na classe que leciona) conta como presente se esteve presente em
- * QUALQUER uma delas.
- */
-function calcularRanking_(ano, tri) {
-  var faixa = faixaTrimestre_(ano, tri);
-
-  var classes   = lerAba_('classes');
-  var alunos    = lerAba_('alunos');
-  var pontos    = lerAba_('pontos');
-  var chamadas  = lerAba_('chamadas');
-  var presencas = lerAba_('presencas');
-
-  var nomeClasse = {};
-  classes.forEach(function (c) { if (nao_excluido_(c)) nomeClasse[c.uid] = c.nome; });
-
-  // Soma de pontos por aluno no período.
-  var pontosPorAluno = {};
-  pontos.forEach(function (p) {
-    if (!nao_excluido_(p)) return;
-    var d = Number(p.data) || 0;
-    if (d < faixa.ini || d >= faixa.fim) return;
-    pontosPorAluno[p.alunoUid] = (pontosPorAluno[p.alunoUid] || 0) + (Number(p.pontos) || 0);
-  });
-
-  // Mapa chamadaUid -> data (só chamadas do período).
-  var dataChamada = {};
-  chamadas.forEach(function (c) {
-    if (!nao_excluido_(c)) return;
-    var d = Number(c.data) || 0;
-    if (d >= faixa.ini && d < faixa.fim) dataChamada[c.uid] = d;
-  });
-
-  // Presença POR DIA: presente em qualquer chamada do dia = presente no dia.
-  var presencaPorDia = {}; // alunoUid -> { data(ms) -> true/false }
-  presencas.forEach(function (pr) {
-    if (!nao_excluido_(pr)) return;
-    var d = dataChamada[pr.chamadaUid];
-    if (!d) return;
-    var m = presencaPorDia[pr.alunoUid] || (presencaPorDia[pr.alunoUid] = {});
-    var presente = Number(pr.presente) === 1;
-    m[d] = m[d] === true ? true : presente; // qualquer presença no dia vence
-  });
-
-  // Faltas = dias em que a pessoa constava em alguma chamada e não veio a nenhuma.
-  var faltasPorAluno = {};
-  Object.keys(presencaPorDia).forEach(function (uid) {
-    var m = presencaPorDia[uid], f = 0;
-    Object.keys(m).forEach(function (d) { if (m[d] !== true) f++; });
-    faltasPorAluno[uid] = f;
-  });
-
-  // Monta linhas para TODOS os alunos ativos (mesmo com 0 pontos).
-  var linhas = [];
-  alunos.forEach(function (a) {
-    if (!nao_excluido_(a)) return;
-    if (Number(a.ativo) !== 1) return;
-    linhas.push({
-      nome: a.nome,
-      classe: nomeClasse[a.classeUid] || '',
-      pontos: pontosPorAluno[a.uid] || 0,
-      faltas: faltasPorAluno[a.uid] || 0,
-      especial: Number(a.especial) === 1
-    });
-  });
-
-  // Ordena: mais pontos primeiro; empate -> menos faltas; depois nome.
-  linhas.sort(function (x, y) {
-    if (y.pontos !== x.pontos) return y.pontos - x.pontos;
-    if (x.faltas !== y.faltas) return x.faltas - y.faltas;
-    return x.nome.localeCompare(y.nome);
-  });
-  linhas.forEach(function (l, i) { l.pos = i + 1; });
-
-  return {
-    ano: ano,
-    trimestre: tri,
-    geradoEm: (new Date()).getTime(),
-    total: linhas.length,
-    linhas: linhas
-  };
-}
-
-/** true se o registro NÃO está excluído (deleted != 1 e não é data). */
-function nao_excluido_(o) {
-  var d = o.deleted;
-  if (d instanceof Date) return true;   // data indevida => trata como não excluído
-  return Number(d) !== 1;
 }
