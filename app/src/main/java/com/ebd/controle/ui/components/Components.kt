@@ -231,7 +231,8 @@ fun BarChart(data: List<Pair<String, Float>>, accent: Color, modifier: Modifier 
 fun MarcaToggle(letra: String, marcada: Boolean, descricao: String, onToggle: () -> Unit) {
     val forma = RoundedCornerShape(14.dp)
     val borda = when {
-        !marcada -> MaterialTheme.colorScheme.outline
+        // `outline` ficava abaixo de 3:1 sobre o cartão, nos dois temas.
+        !marcada -> MaterialTheme.colorScheme.onSurfaceVariant
         LocalAppBrushes.current.escuro -> Realce
         else -> RealceConteudo
     }

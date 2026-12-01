@@ -78,6 +78,15 @@ class MigracaoTest : BaseBancoTest() {
              else ") VALUES (1,1,1700000000000,3,12.5,1,'ch1',100,0)"))
         db.execSQL("INSERT INTO presencas VALUES (1,1,1,1,1,0,'ch1:a1',100,0)")
         db.execSQL("INSERT INTO visitantes VALUES (1,'Visitante Teste','111',1700000000000,1,'',0,'v1',100,0)")
+        // Casos da marcação de professor feita na 9->10.
+        db.execSQL("INSERT INTO classes VALUES (2,'Professores','','','c2',100,0)")
+        fun aluno(id: Int, classe: Int, cargo: String, excluido: Int) = db.execSQL(
+            "INSERT INTO alunos (id,classeId,nome,telefone,cargo,ativo,uid,updatedAt,deleted) " +
+                "VALUES ($id,$classe,'Pessoa $id','','$cargo',1,'a$id',100,$excluido)")
+        aluno(2, 1, "Membro", 0)
+        aluno(3, 2, "Membro", 0)
+        aluno(4, 1, "Líder", 0)
+        aluno(5, 1, "Professor", 1)
         db.version = versao
         db.close()
     }
@@ -85,11 +94,17 @@ class MigracaoTest : BaseBancoTest() {
     private fun migraSemPerderDados(versao: Int) = runBlocking {
         criarBanco(versao)
         val db = AppDatabase.get(contexto)
-        assertEquals("Classe Teste", db.classeDao().todosIncl().single().nome)
-        val aluno = db.alunoDao().todosIncl().single()
+        assertEquals("Classe Teste", db.classeDao().porUid("c1")!!.nome)
+        assertEquals(5, db.alunoDao().todosIncl().size)
+        assertEquals(
+            setOf("a1", "a3", "a4"),
+            db.alunoDao().todosIncl().filter { it.professor }.map { it.uid }.toSet()
+        )
+        // Quem vinha de antes da 8 precisa receber os critérios na própria migração.
+        if (versao < 8) assertEquals(15, db.criterioPontuacaoDao().todosIncl().size)
+        val aluno = db.alunoDao().porUid("a1")!!
         assertEquals(500_000_000_000L, aluno.dataNascimento)
         assertEquals("000", aluno.telefone)
-        assertTrue(aluno.professor)
         assertEquals(100L, aluno.updatedAt)
         assertEquals(12.5, db.chamadaDao().todosIncl().single().oferta, 0.001)
         assertEquals("ch1:a1", db.presencaDao().todosIncl().single().uid)
@@ -106,6 +121,8 @@ class MigracaoTest : BaseBancoTest() {
         criarBanco(8)
         val bruto = SQLiteDatabase.openDatabase(contexto.getDatabasePath(ARQUIVO).path, null, SQLiteDatabase.OPEN_READWRITE)
         bruto.execSQL("INSERT INTO revistas_entregas VALUES (1,1,2026,3,'FISICA','',10.0,'r1',100,0)")
+        // Segunda entrega no mesmo trimestre: precisa virar uma linha só.
+        bruto.execSQL("INSERT INTO revistas_entregas VALUES (2,1,2026,3,'DIGITAL','',5.0,'r2',90,0)")
         bruto.close()
         val revista = AppDatabase.get(contexto).revistaAlunoDao().todosIncl().single()
         assertTrue(revista.temRevista)

@@ -63,6 +63,7 @@ class SyncMergeTest : BaseBancoTest() {
     fun professorAusenteNaoDesmarca() = runBlocking {
         val c = celularComAluno()
         c.aplicarAluno(alunoNuvem(300))
+        assertEquals(300L, c.aluno().updatedAt) // a linha foi aplicada, não ignorada
         assertEquals(true, c.aluno().professor)
     }
 
@@ -70,6 +71,7 @@ class SyncMergeTest : BaseBancoTest() {
     fun professorComCelulaVaziaNaoDesmarca() = runBlocking {
         val c = celularComAluno()
         c.aplicarAluno(alunoNuvem(300, "professor" to ""))
+        assertEquals(300L, c.aluno().updatedAt) // a linha foi aplicada, não ignorada
         assertEquals(true, c.aluno().professor)
     }
 
@@ -77,6 +79,7 @@ class SyncMergeTest : BaseBancoTest() {
     fun professorNuloNaoDesmarca() = runBlocking {
         val c = celularComAluno()
         c.aplicarAluno(alunoNuvem(300, "professor" to null))
+        assertEquals(300L, c.aluno().updatedAt) // a linha foi aplicada, não ignorada
         assertEquals(true, c.aluno().professor)
     }
 
@@ -93,6 +96,7 @@ class SyncMergeTest : BaseBancoTest() {
         c.aplicarAluno(alunoNuvem(300))
         assertEquals(nascimento, c.aluno().dataNascimento)
         c.aplicarAluno(alunoNuvem(301, "dataNascimento" to ""))
+        assertEquals(301L, c.aluno().updatedAt) // a linha foi aplicada, não ignorada
         assertEquals(nascimento, c.aluno().dataNascimento)
     }
 
@@ -118,6 +122,7 @@ class SyncMergeTest : BaseBancoTest() {
             "updatedAt" to updatedAt, "deleted" to 0)
         c.repo.aplicarSync(daNuvem("classes" to listOf(classeNuvem()), "chamadas" to listOf(chamada(100, 1_700_000_000_000L))))
         c.repo.aplicarSync(daNuvem("classes" to listOf(classeNuvem()), "chamadas" to listOf(chamada(200, "lixo"))))
+        assertEquals(200L, c.db.chamadaDao().porUid("ch1")!!.updatedAt)
         assertEquals(1_700_000_000_000L, c.db.chamadaDao().porUid("ch1")!!.data)
     }
 
