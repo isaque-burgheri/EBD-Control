@@ -23,6 +23,7 @@ import com.ebd.controle.data.formatarData
 import com.ebd.controle.ui.AlunosViewModel
 import com.ebd.controle.ui.components.DateField
 import com.ebd.controle.ui.components.Dropdown
+import com.ebd.controle.ui.components.realceChipColors
 
 private val CARGOS = listOf("Membro", "Professor", "Líder", "Visitante")
 
@@ -76,35 +77,39 @@ fun MembrosScreen() {
                         Modifier.fillMaxWidth().padding(vertical = 5.dp)
                             .clickable { editando = a; mostrarForm = true }
                     ) {
-                        ListItem(
-                            headlineContent = { Text(a.nome) },
-                            supportingContent = {
-                                val nasc = if (a.dataNascimento != null) "🎂 ${formatarData(a.dataNascimento)}" else ""
-                                Text(listOf(nomeClasse[a.classeId] ?: "", a.cargo, nasc)
-                                    .filter { it.isNotBlank() }.joinToString(" • "))
-                            },
-                            trailingContent = {
-                                val r = revistas[a.id]
-                                val tem = r?.temRevista == true
-                                val pago = r?.pago == true
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    FilterChip(
-                                        selected = tem,
-                                        onClick = { vm.marcarRevista(a.id, !tem, pago && tem) },
-                                        label = { Text("Revista") }
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    FilterChip(
-                                        selected = pago,
-                                        onClick = { vm.marcarRevista(a.id, tem, !pago) },
-                                        label = { Text("Pago") }
-                                    )
-                                    IconButton(onClick = { vm.deletar(a) }) {
-                                        Icon(Icons.Filled.Delete, contentDescription = "Excluir")
-                                    }
+                        val r = revistas[a.id]
+                        val tem = r?.temRevista == true
+                        val pago = r?.pago == true
+                        Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(a.nome, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                IconButton(onClick = { vm.deletar(a) }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Excluir ${a.nome}",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
-                        )
+                            val nasc = if (a.dataNascimento != null) "nasc. ${formatarData(a.dataNascimento)}" else ""
+                            Text(
+                                listOf(nomeClasse[a.classeId] ?: "", a.cargo, nasc)
+                                    .filter { it.isNotBlank() }.joinToString(" • "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = tem,
+                                    onClick = { vm.marcarRevista(a.id, !tem, pago && tem) },
+                                    label = { Text("Revista") },
+                                    colors = realceChipColors()
+                                )
+                                FilterChip(
+                                    selected = pago,
+                                    onClick = { vm.marcarRevista(a.id, tem, !pago) },
+                                    label = { Text("Pago") },
+                                    colors = realceChipColors()
+                                )
+                            }
+                        }
                     }
                 }
             }

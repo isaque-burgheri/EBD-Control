@@ -47,7 +47,7 @@ fun AniversariantesScreen() {
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         item { Spacer(Modifier.height(8.dp)) }
-        secao("🎂 Hoje", hoje)
+        secao("Hoje", hoje)
         secao("Esta semana", semana)
         secao("Este mês", mes)
         secao("Próximas datas", depois)

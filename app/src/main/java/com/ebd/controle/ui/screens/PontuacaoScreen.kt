@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Tune
@@ -42,6 +41,9 @@ import com.ebd.controle.ui.RankingLinhaUi
 import com.ebd.controle.ui.components.Dropdown
 import com.ebd.controle.ui.components.DateField
 import com.ebd.controle.ui.components.Kicker
+import com.ebd.controle.ui.components.realceChipColors
+import com.ebd.controle.ui.theme.Realce
+import com.ebd.controle.ui.theme.RealceConteudo
 import com.ebd.controle.ui.theme.Azul
 import com.ebd.controle.ui.theme.Verde
 import kotlinx.coroutines.launch
@@ -346,7 +348,8 @@ private fun FlowChips(
                 FilterChip(
                     selected = qtd > 0,
                     onClick = { vm.alternar(linha.aluno.id, c, qtd == 0) },
-                    label = { Text("${c.nome} +${c.pontos}") }
+                    label = { Text("${c.nome} +${c.pontos}") },
+                    colors = realceChipColors()
                 )
             }
         }
@@ -426,11 +429,12 @@ private fun AbaRanking(
 
 @Composable
 private fun LinhaRanking(posicao: Int, linha: RankingLinhaUi) {
-    val corMedalha = when (posicao) {
-        1 -> Color(0xFFD4AF37)   // ouro
-        2 -> Color(0xFF9AA0A6)   // prata
-        3 -> Color(0xFFB08D57)   // bronze
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    // O pódio se distingue pelo número no selo, não por cores de medalha: ouro e prata
+    // sobre papel não tinham contraste, e o troféu não dizia a posição.
+    val selo = when (posicao) {
+        1 -> Realce
+        2, 3 -> MaterialTheme.colorScheme.surfaceContainerHighest
+        else -> Color.Transparent
     }
     Card(
         Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -441,11 +445,14 @@ private fun LinhaRanking(posicao: Int, linha: RankingLinhaUi) {
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(36.dp).clip(CircleShape).background(corMedalha.copy(alpha = 0.18f)),
+                Modifier.size(40.dp).clip(CircleShape).background(selo),
                 contentAlignment = Alignment.Center
             ) {
-                if (posicao <= 3) Icon(Icons.Filled.EmojiEvents, null, tint = corMedalha, modifier = Modifier.size(20.dp))
-                else Text("$posicao", fontWeight = FontWeight.Bold, color = corMedalha)
+                Text(
+                    "$posicao",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = if (posicao == 1) RealceConteudo else MaterialTheme.colorScheme.onSurface
+                )
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {

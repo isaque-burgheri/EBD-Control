@@ -5,5 +5,5 @@
     <color name="brand_lime">#DBFFA5</color>
     <color name="brand_paper">#F6F2EA</color>
     <!-- Fundo da janela (antes do Compose desenhar) — tema claro -->
-    <color name="window_bg">#FFFFFF</color>
+    <color name="window_bg">#F6F2EA</color>
 </resources>

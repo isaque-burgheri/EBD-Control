@@ -827,7 +827,7 @@ class AniversariantesViewModel(app: Application) : AndroidViewModel(app) {
 }
 
 private fun quandoLabel(dias: Long): String = when {
-    dias == 0L -> "🎂 Hoje"
+    dias == 0L -> "Hoje"
     dias <= 7 -> "Esta semana"
     dias <= 31 -> "Este mês"
     else -> "—"

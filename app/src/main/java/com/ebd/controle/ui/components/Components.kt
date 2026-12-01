@@ -3,6 +3,15 @@ package com.ebd.controle.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.ebd.controle.ui.theme.LocalAppBrushes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -212,3 +221,43 @@ fun BarChart(data: List<Pair<String, Float>>, accent: Color, modifier: Modifier 
         }
     }
 }
+
+/**
+ * Marcação de um toque (P, B, R na chamada). Alvo de 48dp, preenchimento limão quando
+ * ligada e contorno sempre visível, para o estado não depender de um tom quase igual
+ * ao do fundo. [descricao] é o que o leitor de tela fala, com o nome da pessoa.
+ */
+@Composable
+fun MarcaToggle(letra: String, marcada: Boolean, descricao: String, onToggle: () -> Unit) {
+    val forma = RoundedCornerShape(14.dp)
+    val borda = when {
+        !marcada -> MaterialTheme.colorScheme.outline
+        LocalAppBrushes.current.escuro -> Realce
+        else -> RealceConteudo
+    }
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(forma)
+            .background(if (marcada) Realce else Color.Transparent)
+            .border(if (marcada) 2.dp else 1.dp, borda, forma)
+            .toggleable(value = marcada, role = Role.Checkbox, onValueChange = { onToggle() })
+            .semantics { contentDescription = descricao },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            letra,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (marcada) RealceConteudo else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.clearAndSetSemantics { }
+        )
+    }
+}
+
+/** Chips de marcação com o mesmo "ligado" da marca: limão com texto preto. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun realceChipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = Realce,
+    selectedLabelColor = RealceConteudo
+)

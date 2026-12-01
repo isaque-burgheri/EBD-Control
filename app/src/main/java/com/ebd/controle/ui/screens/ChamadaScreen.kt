@@ -33,6 +33,7 @@ import com.ebd.controle.data.hojeMillis
 import com.ebd.controle.ui.ChamadaViewModel
 import com.ebd.controle.ui.components.DateField
 import com.ebd.controle.ui.components.Dropdown
+import com.ebd.controle.ui.components.MarcaToggle
 import com.ebd.controle.ui.components.EfeitoPixel
 import com.ebd.controle.ui.theme.Azul
 import kotlinx.coroutines.launch
@@ -241,8 +242,13 @@ fun ChamadaScreen() {
                 }
 
                 Spacer(Modifier.height(12.dp))
-                Text("Resumo de Presenças", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text("Toque nos indicadores: P (Presente), B (Trouxe Bíblia), R (Trouxe Revista)",
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text("$presentes", style = MaterialTheme.typography.displaySmall)
+                    Spacer(Modifier.width(8.dp))
+                    Text("de $total presentes", style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(bottom = 6.dp))
+                }
+                Text("P = presente   B = trouxe a Bíblia   R = trouxe a revista",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(4.dp))
@@ -258,13 +264,12 @@ fun ChamadaScreen() {
                 }
                 Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), shape = RoundedCornerShape(12.dp)) {
                     Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text(a.nome, Modifier.weight(1f))
-                        FilterChip(m.presente, onClick = { marcar(m.copy(presente = !m.presente)) }, label = { Text("P") })
-                        Spacer(Modifier.width(4.dp))
-                        FilterChip(m.biblia, onClick = { marcar(m.copy(biblia = !m.biblia)) }, label = { Text("B") })
-                        Spacer(Modifier.width(4.dp))
-                        FilterChip(m.revista, onClick = { marcar(m.copy(revista = !m.revista)) }, label = { Text("R") })
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(a.nome, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        MarcaToggle("P", m.presente, "${a.nome}: presente") { marcar(m.copy(presente = !m.presente)) }
+                        MarcaToggle("B", m.biblia, "${a.nome}: trouxe a Bíblia") { marcar(m.copy(biblia = !m.biblia)) }
+                        MarcaToggle("R", m.revista, "${a.nome}: trouxe a revista") { marcar(m.copy(revista = !m.revista)) }
                     }
                 }
             }

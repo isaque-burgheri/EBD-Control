@@ -162,7 +162,7 @@ fun AppRoot() {
     }
 }
 
-private fun navegar(nav: NavController, route: String) {
+internal fun navegar(nav: NavController, route: String) {
     nav.navigate(route) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true

@@ -11,6 +11,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -79,16 +80,13 @@ private val PretoCS      = Color(0xFF1A1615) // preto quente — fundo dominante
 private val Lima         = Color(0xFFDBFFA5) // verde-limão — A cor da marca
 private val LimaClara    = Color(0xFFDFFFAE) // variação do acento
 private val Branco        = Color(0xFFFFFFFF)
-private val Papel        = Color(0xFFFCF8EC) // off-white "papel"
+private val Papel        = Color(0xFFF6F2EA) // papel da marca: fundo do tema claro
+private val PapelAlto    = Color(0xFFFFFCF5) // cartão: um tom acima do papel
 private val Floresta     = Color(0xFF0F352B) // verde escuríssimo institucional
 private val Petroleo     = Color(0xFF243833) // verde-petróleo editorial
 private val Musgo        = Color(0xFF274E13) // verde-musgo: destaque legível no claro
-private val Grafite      = Color(0xFF666666) // texto de apoio / metadados
+private val Grafite      = Color(0xFF5E5850) // texto de apoio / metadados
 private val CinzaClaro   = Color(0xFFEFEFEF)
-
-// neutros do tema CLARO (intocados — o claro continua lindo como está)
-private val PapelClaroSurfVar  = Color(0xFFF4F0E7)
-private val LinhaClaro         = Color(0xFFE4DFD4)
 
 /* ---------------------------------------------------------------------
  * PALETA NOTURNA "PRETO QUENTE"
@@ -97,10 +95,10 @@ private val LinhaClaro         = Color(0xFFE4DFD4)
  *  quentes (o preto da marca, #1A1615, com leve tom de papel queimado) e o
  *  verde-limão como ÚNICO acento. A cor mora no conteúdo; o cromo fica quieto.
  * ------------------------------------------------------------------- */
-private val TintaFundo     = Color(0xFF141211) // preto quente, fundo dominante
-private val SuperficieEsc      = Color(0xFF1E1B19) // card
-private val SuperficieEscVar   = Color(0xFF282421) // um tom acima
-private val LinhaEsc           = Color(0xFF38332E) // linha fina, sem peso
+private val TintaFundo     = PretoCS           // preto quente da marca: fundo dominante
+private val SuperficieEsc      = Color(0xFF231E1C) // card
+private val SuperficieEscVar   = Color(0xFF2E2826) // um tom acima
+private val LinhaEsc           = Color(0xFF3D3633) // linha fina, sem peso
 private val BrancoLunar        = Color(0xFFF1ECE2) // texto: papel, não branco puro
 private val CinzaLilasEsc      = Color(0xFFA8A194) // metadados/labels (cinza areia)
 
@@ -118,30 +116,41 @@ private val LavandaNeutra  = Color(0xFFCFC6B2)    // acento informativo (areia)
 private val TijoloClaro  = Color(0xFFB5472F)
 private val TerracotaEsc = Color(0xFFE0A08C)
 
-/* ---- Tema CLARO: branco editorial, preto quente como ação, limão só fill ---- */
+/* ---- Tema CLARO: papel, preto quente como ação, limão só como preenchimento ----
+ * Todos os `surfaceContainer*` são definidos: sem eles, cartões, diálogos e menus
+ * caem nos tons padrão do Material, que puxam para o lilás. */
 private val LightColors = lightColorScheme(
     primary = PretoCS,
-    onPrimary = Branco,
-    primaryContainer = Lima,                 // FAB = "cápsula" verde-limão...
-    onPrimaryContainer = PretoCS,            // ...com ícone preto (CTA da marca)
+    onPrimary = Papel,
+    primaryContainer = Lima,
+    onPrimaryContainer = PretoCS,
     secondary = Petroleo,
     onSecondary = Branco,
-    secondaryContainer = Color(0xFFEDE7D8),  // papel quente
+    secondaryContainer = Color(0xFFEBE5D8),
     onSecondaryContainer = PretoCS,
     tertiary = Musgo,
     onTertiary = Branco,
     tertiaryContainer = LimaClara,
     onTertiaryContainer = PretoCS,
-    background = Branco,
+    background = Papel,
     onBackground = PretoCS,
-    surface = Branco,
+    surface = PapelAlto,
     onSurface = PretoCS,
-    surfaceVariant = PapelClaroSurfVar,
+    surfaceVariant = Color(0xFFEDE8DD),
     onSurfaceVariant = Grafite,
+    surfaceDim = Color(0xFFE5DFD2),
+    surfaceBright = PapelAlto,
+    surfaceContainerLowest = PapelAlto,
+    surfaceContainerLow = PapelAlto,
+    surfaceContainer = Color(0xFFF1ECE1),
+    surfaceContainerHigh = Color(0xFFEDE8DD),
+    surfaceContainerHighest = Color(0xFFE8E2D5),
     surfaceTint = PretoCS,
-    outline = LinhaClaro,
-    outlineVariant = CinzaClaro,
+    inverseSurface = PretoCS,
+    inverseOnSurface = Papel,
     inversePrimary = Lima,
+    outline = Color(0xFF8C857A),
+    outlineVariant = Color(0xFFDDD6C8),
     scrim = PretoCS,
     error = TijoloClaro,
     onError = Branco,
@@ -170,8 +179,17 @@ private val DarkColors = darkColorScheme(
     surfaceVariant = SuperficieEscVar,
     onSurfaceVariant = CinzaLilasEsc,
     surfaceTint = Periwinkle,
-    outline = LinhaEsc,
-    outlineVariant = SuperficieEscVar,
+    surfaceDim = TintaFundo,
+    surfaceBright = Color(0xFF3A3330),
+    surfaceContainerLowest = Color(0xFF151211),
+    surfaceContainerLow = SuperficieEsc,
+    surfaceContainer = Color(0xFF272220),
+    surfaceContainerHigh = SuperficieEscVar,
+    surfaceContainerHighest = Color(0xFF38312E),
+    inverseSurface = BrancoLunar,
+    inverseOnSurface = PretoCS,
+    outline = Color(0xFF7D746C),
+    outlineVariant = LinhaEsc,
     inversePrimary = IndigoProfundo,
     scrim = Color.Black,
     error = TerracotaEsc,
@@ -202,29 +220,16 @@ val Vermelho: Color // negativo/erro, em tom quente alinhado à paleta
 val Realce: Color get() = Lima
 val RealceConteudo: Color get() = PretoCS
 
-/* Gradiente de fundo — quase chapado, no espírito editorial da marca
- * (a marca prefere fundos planos; o leve degradê só dá profundidade sutil). */
+/* Fundo chapado: a marca não usa degradê. */
 data class AppBrushes(val fundo: Brush, val escuro: Boolean)
 
 val LocalAppBrushes = staticCompositionLocalOf {
-    AppBrushes(Brush.verticalGradient(listOf(Branco, Branco)), false)
+    AppBrushes(SolidColor(Papel), false)
 }
 
-private fun brushesClaro() = AppBrushes(
-    fundo = Brush.verticalGradient(
-        0f to Branco,
-        1f to Color(0xFFFBF9F3) // levíssimo "papel" no rodapé
-    ),
-    escuro = false
-)
+private fun brushesClaro() = AppBrushes(fundo = SolidColor(Papel), escuro = false)
 
-private fun brushesEscuro() = AppBrushes(
-    fundo = Brush.verticalGradient(
-        0f to Color(0xFF181514), // preto quente no topo
-        1f to Color(0xFF110F0E)  // mais fechado no rodapé
-    ),
-    escuro = true
-)
+private fun brushesEscuro() = AppBrushes(fundo = SolidColor(TintaFundo), escuro = true)
 
 /* =====================================================================
  * TIPOGRAFIA
