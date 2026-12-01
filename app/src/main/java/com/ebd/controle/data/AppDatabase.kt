@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RevistaAluno::class, CriterioPontuacao::class, PontoLancamento::class,
         Visitante::class, ContribuicaoProfessor::class],
     version = 10,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun classeDao(): ClasseDao
