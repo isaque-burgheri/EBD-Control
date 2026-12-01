@@ -32,7 +32,19 @@ class Repository(private val db: AppDatabase) {
         return if (c.id == 0L) classeDao.inserir(c.copy(uid = c.uid ?: novoUid(), updatedAt = t, deleted = false))
         else { classeDao.atualizar(c.copy(uid = c.uid ?: novoUid(), updatedAt = t)); c.id }
     }
-    suspend fun deletarClasse(c: Classe) { classeDao.atualizar(c.copy(deleted = true, updatedAt = agora())) }
+    /** Quantos membros (ativos ou não) ainda pertencem à classe. */
+    suspend fun membrosDaClasse(classeId: Long): Int = alunoDao.contarDaClasse(classeId)
+
+    /**
+     * Exclui a classe só se ela estiver vazia. Com membros dentro, eles ficariam órfãos,
+     * e editar um deles passaria a movê-lo em silêncio para a primeira classe da lista.
+     * Devolve `false` sem alterar nada quando ainda há membros.
+     */
+    suspend fun deletarClasse(c: Classe): Boolean {
+        if (membrosDaClasse(c.id) > 0) return false
+        classeDao.atualizar(c.copy(deleted = true, updatedAt = agora()))
+        return true
+    }
 
     // ---------------- Alunos ----------------
     val alunos = alunoDao.observarTodos()

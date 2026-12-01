@@ -22,6 +22,7 @@ import com.ebd.controle.data.Aluno
 import com.ebd.controle.data.formatarData
 import com.ebd.controle.ui.AlunosViewModel
 import com.ebd.controle.ui.components.DateField
+import com.ebd.controle.ui.components.ConfirmarAcao
 import com.ebd.controle.ui.components.Dropdown
 import com.ebd.controle.ui.components.realceChipColors
 
@@ -38,6 +39,7 @@ fun MembrosScreen() {
     var filtroIdx by remember { mutableStateOf(0) } // 0 = todas
     var mostrarForm by remember { mutableStateOf(false) }
     var editando by remember { mutableStateOf<Aluno?>(null) }
+    var excluir by remember { mutableStateOf<Aluno?>(null) }
 
     val opcoesFiltro = listOf("Todas as classes") + classes.map { it.nome }
     val classeFiltroId = if (filtroIdx == 0) null else classes.getOrNull(filtroIdx - 1)?.id
@@ -83,7 +85,7 @@ fun MembrosScreen() {
                         Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(a.nome, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                                IconButton(onClick = { vm.deletar(a) }) {
+                                IconButton(onClick = { excluir = a }) {
                                     Icon(Icons.Filled.Delete, contentDescription = "Excluir ${a.nome}",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
@@ -114,6 +116,17 @@ fun MembrosScreen() {
                 }
             }
         }
+    }
+
+    excluir?.let { a ->
+        ConfirmarAcao(
+            titulo = "Excluir ${a.nome}?",
+            texto = "A pessoa sai das listas e das próximas chamadas. O histórico de presenças e " +
+                "pontos dela fica guardado. Se ela só parou de vir, desative em vez de excluir.",
+            rotuloConfirmar = "Excluir",
+            onConfirmar = { excluir = null; vm.deletar(a) },
+            onCancelar = { excluir = null }
+        )
     }
 
     // `classes` vem de um Flow vivo: uma exclusão remota pode esvaziá-la com o

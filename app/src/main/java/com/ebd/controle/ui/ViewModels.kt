@@ -109,7 +109,12 @@ class ClassesViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = app.repo()
     val classes = repo.classes.stateInDefault(viewModelScope, emptyList())
     fun salvar(c: Classe) = viewModelScope.launch { repo.salvarClasse(c) }
-    fun deletar(c: Classe) = viewModelScope.launch { repo.deletarClasse(c) }
+    /** Pede a exclusão: [aoRecusar] recebe quantos membros ainda estão na classe. */
+    fun deletar(c: Classe, aoRecusar: (Int) -> Unit) = viewModelScope.launch {
+        if (!repo.deletarClasse(c)) aoRecusar(repo.membrosDaClasse(c.id))
+    }
+
+    fun membros(c: Classe, aoContar: (Int) -> Unit) = viewModelScope.launch { aoContar(repo.membrosDaClasse(c.id)) }
 }
 
 /* ----------------------- Alunos ----------------------- */

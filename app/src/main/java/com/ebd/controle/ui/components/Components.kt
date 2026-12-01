@@ -255,6 +255,41 @@ fun MarcaToggle(letra: String, marcada: Boolean, descricao: String, onToggle: ()
     }
 }
 
+/**
+ * Confirmação de uma ação que apaga ou descarta. O botão de confirmar usa a cor de erro e
+ * o texto diz o QUE será apagado, com o nome — "Excluir?" sozinho não ajuda a quem tocou
+ * no ícone errado da linha ao lado.
+ */
+@Composable
+fun ConfirmarAcao(
+    titulo: String,
+    texto: String,
+    rotuloConfirmar: String,
+    onConfirmar: () -> Unit,
+    onCancelar: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        title = { Text(titulo) },
+        text = { Text(texto) },
+        confirmButton = {
+            TextButton(onClick = onConfirmar) { Text(rotuloConfirmar, color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } }
+    )
+}
+
+/** Aviso com um único botão, para quando a ação não pode ser feita. */
+@Composable
+fun AvisoSimples(titulo: String, texto: String, onFechar: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onFechar,
+        title = { Text(titulo) },
+        text = { Text(texto) },
+        confirmButton = { TextButton(onClick = onFechar) { Text("Entendi") } }
+    )
+}
+
 /** Chips de marcação com o mesmo "ligado" da marca: limão com texto preto. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

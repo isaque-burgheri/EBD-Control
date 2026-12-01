@@ -29,6 +29,7 @@ import com.ebd.controle.data.formatarData
 import com.ebd.controle.data.hojeMillis
 import com.ebd.controle.ui.VisitanteUi
 import com.ebd.controle.ui.VisitantesViewModel
+import com.ebd.controle.ui.components.ConfirmarAcao
 import com.ebd.controle.ui.components.DateField
 import com.ebd.controle.ui.components.Dropdown
 import com.ebd.controle.ui.theme.Azul
@@ -43,6 +44,7 @@ fun VisitantesScreen() {
 
     var mostrarAdd by remember { mutableStateOf(false) }
     var converter by remember { mutableStateOf<Visitante?>(null) }
+    var excluir by remember { mutableStateOf<Visitante?>(null) }
 
     val pendentes = lista.filter { !it.visitante.convertido }
     val convertidos = lista.filter { it.visitante.convertido }
@@ -79,7 +81,7 @@ fun VisitantesScreen() {
                         modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
                     )
                 }
-                items(pendentes) { VisitanteCard(it, ctx, onConverter = { converter = it.visitante }, onExcluir = { vm.deletar(it.visitante) }) }
+                items(pendentes) { VisitanteCard(it, ctx, onConverter = { converter = it.visitante }, onExcluir = { excluir = it.visitante }) }
             }
             if (convertidos.isNotEmpty()) {
                 item {
@@ -91,10 +93,20 @@ fun VisitantesScreen() {
                         modifier = Modifier.padding(top = 24.dp, bottom = 8.dp)
                     )
                 }
-                items(convertidos) { VisitanteCard(it, ctx, onConverter = null, onExcluir = { vm.deletar(it.visitante) }) }
+                items(convertidos) { VisitanteCard(it, ctx, onConverter = null, onExcluir = { excluir = it.visitante }) }
             }
             item { Spacer(Modifier.height(88.dp)) }
         }
+    }
+
+    excluir?.let { v ->
+        ConfirmarAcao(
+            titulo = "Excluir o visitante ${v.nome}?",
+            texto = "O registro da visita sai da lista e some do relatório de visitantes.",
+            rotuloConfirmar = "Excluir",
+            onConfirmar = { excluir = null; vm.deletar(v) },
+            onCancelar = { excluir = null }
+        )
     }
 
     if (mostrarAdd) {

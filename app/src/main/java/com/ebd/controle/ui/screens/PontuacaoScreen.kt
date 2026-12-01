@@ -40,6 +40,7 @@ import com.ebd.controle.ui.PontuacaoViewModel
 import com.ebd.controle.ui.RankingLinhaUi
 import com.ebd.controle.ui.components.Dropdown
 import com.ebd.controle.ui.components.DateField
+import com.ebd.controle.ui.components.ConfirmarAcao
 import com.ebd.controle.ui.components.Kicker
 import com.ebd.controle.ui.components.realceChipColors
 import com.ebd.controle.ui.theme.Realce
@@ -127,6 +128,7 @@ private fun AbaMarcar(
     val scope = rememberCoroutineScope()
 
     var troca by remember { mutableStateOf<TrocaPendente?>(null) }
+    var descartando by remember { mutableStateOf(false) }
 
     // Seleciona a 1ª classe automaticamente quando a tela abre.
     LaunchedEffect(classes) {
@@ -212,7 +214,7 @@ private fun AbaMarcar(
                 if (pendentes > 0) {
                     Spacer(Modifier.height(10.dp))
                     OutlinedButton(
-                        onClick = { vm.descartarRascunho() },
+                        onClick = { descartando = true },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = RoundedCornerShape(16.dp)
                     ) {
@@ -224,6 +226,16 @@ private fun AbaMarcar(
                 Spacer(Modifier.height(88.dp))
             }
         }
+    }
+
+    if (descartando) {
+        ConfirmarAcao(
+            titulo = "Descartar as marcações?",
+            texto = "$pendentes marcação(ões) ainda não salva(s) serão perdidas.",
+            rotuloConfirmar = "Descartar",
+            onConfirmar = { descartando = false; vm.descartarRascunho() },
+            onCancelar = { descartando = false }
+        )
     }
 
     val pedida = troca
@@ -476,6 +488,7 @@ private fun CriteriosDialog(
 ) {
     var editando by remember { mutableStateOf<CriterioPontuacao?>(null) }
     var criando by remember { mutableStateOf(false) }
+    var excluir by remember { mutableStateOf<CriterioPontuacao?>(null) }
 
     AlertDialog(
         onDismissRequest = onFechar,
@@ -502,8 +515,8 @@ private fun CriteriosDialog(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Text("+${c.pontos}", fontWeight = FontWeight.SemiBold)
-                                IconButton(onClick = { onExcluir(c) }, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.Filled.Delete, "Excluir",
+                                IconButton(onClick = { excluir = c }, modifier = Modifier.size(48.dp)) {
+                                    Icon(Icons.Filled.Delete, "Excluir o critério ${c.nome}",
                                         tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f),
                                         modifier = Modifier.size(18.dp))
                                 }
@@ -518,6 +531,16 @@ private fun CriteriosDialog(
         },
         confirmButton = { TextButton(onClick = onFechar) { Text("Fechar") } }
     )
+
+    excluir?.let { c ->
+        ConfirmarAcao(
+            titulo = "Excluir o critério ${c.nome}?",
+            texto = "Ele deixa de aparecer para marcar pontos. Os pontos já lançados continuam no histórico.",
+            rotuloConfirmar = "Excluir",
+            onConfirmar = { excluir = null; onExcluir(c) },
+            onCancelar = { excluir = null }
+        )
+    }
 
     val alvo = editando
     if (alvo != null || criando) {

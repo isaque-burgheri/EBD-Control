@@ -53,6 +53,10 @@ interface AlunoDao {
     @Query("SELECT COUNT(*) FROM alunos WHERE ativo = 1 AND IFNULL(deleted,0)=0")
     suspend fun contarAtivos(): Int
 
+    /** Todos os membros não excluídos da classe, inclusive os inativos. */
+    @Query("SELECT COUNT(*) FROM alunos WHERE classeId = :classeId AND IFNULL(deleted,0)=0")
+    suspend fun contarDaClasse(classeId: Long): Int
+
     @Query("SELECT * FROM alunos") suspend fun todosIncl(): List<Aluno>
     @Query("SELECT * FROM alunos WHERE uid = :uid LIMIT 1") suspend fun porUid(uid: String): Aluno?
     @Query("SELECT * FROM alunos WHERE id = :id LIMIT 1") suspend fun porId(id: Long): Aluno?
