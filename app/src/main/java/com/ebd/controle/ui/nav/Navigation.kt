@@ -75,6 +75,9 @@ fun AppRoot() {
 
     Scaffold(
         containerColor = Color.Transparent,
+        // Com container transparente o Material não deduz a cor do texto e cai no
+        // preto, que some no tema escuro.
+        contentColor = MaterialTheme.colorScheme.onBackground,
         // fundo com gradiente do tema (céu noturno no escuro / calor suave no claro)
         modifier = Modifier.background(brushes.fundo),
         topBar = {
