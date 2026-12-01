@@ -202,8 +202,8 @@ private fun VisitanteCard(ui: VisitanteUi, ctx: android.content.Context, onConve
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = onExcluir, modifier = Modifier.size(36.dp)) { 
-                    Icon(Icons.Filled.Delete, "Excluir", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f), modifier = Modifier.size(20.dp)) 
+                IconButton(onClick = onExcluir, modifier = Modifier.size(48.dp)) { 
+                    Icon(Icons.Filled.Delete, "Excluir o visitante ${ui.visitante.nome}", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f), modifier = Modifier.size(20.dp)) 
                 }
             }
         }
