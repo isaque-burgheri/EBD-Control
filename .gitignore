@@ -12,7 +12,8 @@ build/
 build.log
 
 # Ferramentas locais do Claude Code (skills de terceiros, nao fazem parte do projeto)
-.claude/
+.claude/*
+!.claude/agents/
 
 # Chave de assinatura do release: o .jks e as senhas nunca entram no git.
 keystore.properties
