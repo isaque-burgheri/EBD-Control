@@ -108,6 +108,9 @@ caminho curto (`C:\gtmp`) antes de buildar.
 
 ## Migrações do Room
 
+Nunca ligue `fallbackToDestructiveMigration`: ele apaga o banco em silêncio. Rode
+`./gradlew :app:testDebugUnitTest` ao mexer em dados.
+
 Uma migração por versão, em `AppDatabase.kt`, e **atualize `VERSAO_ESQUEMA` junto** da
 anotação `@Database` (a anotação não aceita referência ao companion, então os dois
 espelham o mesmo número na mão).
@@ -121,7 +124,7 @@ pontuação sumiram numa instalação do zero.
 
 ## Ao adicionar uma tabela ou um campo
 
-Sete lugares, e esquecer um só aparece semanas depois:
+Oito lugares, e esquecer um só aparece semanas depois:
 
 1. `Entities.kt`
 2. `Daos.kt`
@@ -131,6 +134,8 @@ Sete lugares, e esquecer um só aparece semanas depois:
 5. `Backup.kt` — `DadosBackup`, escrita e leitura do `.json`
 6. `appscript/Code.gs` — `SCHEMA` e uma função `MIGRAR_PARA_Vn`
 7. A UI
+8. `SyncManager.TABELAS` (só tabela nova), senão a mudança não dispara a sincronização;
+   `TabelasObservadasTest` acusa o esquecimento
 
 ## Idioma
 

@@ -159,9 +159,10 @@ class SyncManager(
         private const val DEBOUNCE_MS = 2_500L         // após uma alteração local
         private const val JANELA_REMOTA_MS = 2_000L    // ignora o eco do que acabou de aplicar
 
-        private val TABELAS = arrayOf(
+        internal val TABELAS = arrayOf(
             "classes", "alunos", "chamadas", "presencas", "visitantes",
-            "criterios_pontuacao", "pontos_lancamentos", "revistas_alunos"
+            "criterios_pontuacao", "pontos_lancamentos", "revistas_alunos",
+            "contribuicoes_professores"
         )
     }
 }

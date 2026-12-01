@@ -15,8 +15,7 @@ private const val ARQUIVO = "ebd-controle.db"
  * histórico do Git) e abre pelo mesmo `AppDatabase.get` que o app usa. O Room confere
  * o esquema depois das migrações e lança se algo não bater.
  *
- * O app liga `fallbackToDestructiveMigration`: uma migração faltando apagaria o banco
- * em silêncio. Por isso todo teste confere que os DADOS continuam lá.
+ * Todo teste confere que os DADOS continuam lá, e não só que o banco abriu.
  */
 class MigracaoTest : BaseBancoTest() {
 

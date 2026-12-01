@@ -283,7 +283,9 @@ abstract class AppDatabase : RoomDatabase() {
                             semearCriterios(db)
                         }
                     })
-                    .fallbackToDestructiveMigration()
+                    // Sem `fallbackToDestructiveMigration`, de propósito: sem caminho de
+                    // migração (migração esquecida ou APK mais antigo) o app falha ao
+                    // abrir e o banco continua intacto. A alternativa era apagar tudo.
                     .build().also { INSTANCE = it }
             }
     }
