@@ -267,7 +267,7 @@ private fun SecaoZonaDePerigo(settingsVm: SettingsViewModel) {
                 Text(
                     "Isto vai apagar TODOS os dados deste celular e não tem como desfazer.\n\n" +
                         "Se quiser guardar uma cópia antes, cancele e use Backup → Exportar, " +
-                        "ou sincronize com a planilha."
+                        "ou use as cópias automáticas em Backup e dados."
                 )
             },
             confirmButton = {

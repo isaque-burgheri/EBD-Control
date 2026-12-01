@@ -281,7 +281,7 @@ class Repository(private val db: AppDatabase) {
     }
 
     /** Apaga TODOS os dados (restauração de backup / inicializar pela nuvem). */
-    suspend fun limparTudo() {
+    suspend fun limparTudo() = db.withTransaction {
         presencaDao.deletarTudo(); chamadaDao.deletarTudo(); visitanteDao.deletarTudo()
         revistaAlunoDao.deletarTudo()
         pontoDao.deletarTudo(); criterioDao.deletarTudo()

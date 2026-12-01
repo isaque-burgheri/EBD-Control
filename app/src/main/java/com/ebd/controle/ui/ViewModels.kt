@@ -840,6 +840,7 @@ private fun <T> Flow<T>.stateInDefault(scope: kotlinx.coroutines.CoroutineScope,
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = app.repo()
     private val sync = (app as EBDApp).syncManager
+    private val backup = (app as EBDApp).backupAutomatico
     private val prefs = app.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
 
     private val _isDarkMode = MutableStateFlow(prefs.getBoolean("dark_mode", false))
@@ -887,10 +888,16 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun resetarApp(onResult: (Boolean, String) -> Unit) {
         viewModelScope.launch {
             try {
-                repo.limparTudo()
-                onResult(true, "App resetado. Todos os dados foram apagados.")
+                // Cópia ANTES de apagar. Se ela falhar, nada é apagado.
+                val copia = sync.semSincronizar {
+                    val c = backup.criar(BackupAutomatico.Tipo.SEGURANCA, "reset")
+                    repo.limparTudo()
+                    c
+                }
+                onResult(true, if (copia != null) "App resetado. Uma cópia do que havia foi guardada em Backup e dados."
+                               else "App resetado. Não havia dados.")
             } catch (e: Exception) {
-                onResult(false, "Falha ao resetar: ${e.message}")
+                onResult(false, "Nada foi apagado. Falha ao resetar: ${e.message}")
             }
         }
     }

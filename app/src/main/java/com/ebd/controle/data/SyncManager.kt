@@ -110,6 +110,13 @@ class SyncManager(
         escopo.launch { sincronizar(manual = false) }
     }
 
+    /**
+     * Executa [bloco] com a sincronização parada: espera a rodada em andamento terminar e
+     * segura as próximas. Usado antes de apagar dados (restaurar, resetar), para que um
+     * envio não leve ao servidor um banco pela metade.
+     */
+    suspend fun <T> semSincronizar(bloco: suspend () -> T): T = trava.withLock { bloco() }
+
     /* --------------------- gatilho manual (botão) ----------------------- */
 
     /** "Sincronizar agora": força uma rodada imediata, mesmo com a automática desligada. */

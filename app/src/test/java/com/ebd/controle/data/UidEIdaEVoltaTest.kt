@@ -4,7 +4,6 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
-import org.junit.Ignore
 import org.junit.Test
 import java.time.LocalDate
 
@@ -144,7 +143,35 @@ class BackupInvalidoTest : BaseBancoTest() {
         recusaSemTocarNoBanco("""{"versao":4,"classes":[{"id":1,"nome":"x"}],"alunos":[$aluno,$aluno]}""")
     }
 
+    @Test fun backupParcial() { recusaSemTocarNoBanco("""{"versao":4,"classes":[{"id":1,"nome":"x"}]}""") }
+
+    private val todasVazias = """"alunos":[],"chamadas":[],"presencas":[],"visitantes":[],"revistasAlunos":[],""" +
+        """"criterios":[],"pontos":[],"contribuicoes":[]"""
+
+    @Test fun faltaUmaTabelaNaVersaoAtual() {
+        recusaSemTocarNoBanco("""{"versao":4,"classes":[{"id":1,"nome":"x"}],"alunos":[],"chamadas":[],"presencas":[]}""")
+    }
+    @Test fun tabelaQueNaoEhLista() {
+        recusaSemTocarNoBanco("""{"versao":4,"classes":[{"id":1,"nome":"x"}],"alunos":"x","chamadas":[],"presencas":[],"visitantes":[],"revistasAlunos":[],"criterios":[],"pontos":[],"contribuicoes":[]}""")
+    }
+    @Test fun itemQueNaoEhObjeto() {
+        recusaSemTocarNoBanco("""{"versao":4,"classes":[{"id":1,"nome":"x"}],"alunos":[7],"chamadas":[],"presencas":[],"visitantes":[],"revistasAlunos":[],"criterios":[],"pontos":[],"contribuicoes":[]}""")
+    }
+    @Test fun versaoAntigaSemPresencas() {
+        recusaSemTocarNoBanco("""{"versao":3,"classes":[{"id":1,"nome":"x"}],"alunos":[],"chamadas":[]}""")
+    }
+
     @Test
-    @Ignore("Falha conhecida: arquivo sem as demais tabelas é aceito e esvazia o banco. Corrigir na E6.")
-    fun backupParcial() { recusaSemTocarNoBanco("""{"versao":4,"classes":[{"id":1,"nome":"x"}]}""") }
+    fun versaoAntigaComAsTabelasDaEpocaAindaRestaura() = runBlocking {
+        val c = Celular()
+        val total = importarBackup(c.repo, """{"versao":3,"classes":[{"id":1,"nome":"x"}],"alunos":[],"chamadas":[],"presencas":[]}""")
+        assertEquals(1, total)
+        assertEquals("x", c.db.classeDao().todosIncl().single().nome)
+    }
+
+    @Test
+    fun arquivoCompletoComTabelasVaziasRestaura() = runBlocking {
+        val c = Celular()
+        assertEquals(1, importarBackup(c.repo, """{"versao":4,"classes":[{"id":1,"nome":"x"}],$todasVazias}"""))
+    }
 }

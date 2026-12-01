@@ -126,12 +126,32 @@ private fun obj(id: Long, uid: String?, updatedAt: Long?, deleted: Boolean?) = J
  * transação única. Se qualquer registro falhar, nada é aplicado.
  */
 suspend fun importarBackup(repo: Repository, json: String): Int {
-    val root = JSONObject(json)
-    validarBackup(root)
-    val dados = lerDados(root)
+    val dados = lerBackup(json)
     repo.restaurarDeBackup(dados)
     return dados.total
 }
+
+/**
+ * Valida e lê o arquivo SEM tocar no banco. Qualquer problema lança antes de haver
+ * algo a desfazer — é também o que confere as cópias automáticas depois de gravadas.
+ */
+fun lerBackup(json: String): DadosBackup {
+    val root = try { JSONObject(json) } catch (e: Exception) {
+        throw BackupInvalidoException("O arquivo não é um JSON válido.")
+    }
+    validarBackup(root)
+    return try { lerDados(root) } catch (e: BackupInvalidoException) { throw e } catch (e: Exception) {
+        throw BackupInvalidoException("Há um registro incompleto no backup (${e.message}).")
+    }
+}
+
+/** Tabelas que todo backup, de qualquer versão, tem de trazer. */
+private val TABELAS_BASE = listOf("classes", "alunos", "chamadas", "presencas")
+
+/** A partir da versão 4 o arquivo traz as 9 tabelas, mesmo as vazias. */
+private val TABELAS_V4 = TABELAS_BASE + listOf(
+    "visitantes", "revistasAlunos", "criterios", "pontos", "contribuicoes"
+)
 
 /**
  * Confere se o JSON tem cara de backup ANTES de qualquer destruição — a restauração
@@ -151,6 +171,21 @@ private fun validarBackup(root: JSONObject) {
         throw BackupInvalidoException(
             "Backup na versão $versao; este app entende até a $VERSAO_BACKUP. Atualize o app antes de restaurar."
         )
+    }
+
+    // Tabela que falta não é tabela vazia: restaurar apagaria os dados dela sem repor nada.
+    for (tabela in if (versao >= 4) TABELAS_V4 else TABELAS_BASE) {
+        val lista = root.opt(tabela)
+        if (lista !is JSONArray) {
+            throw BackupInvalidoException(
+                "O backup está incompleto: falta a tabela \"$tabela\". Restaurar apagaria esses dados sem repor nada."
+            )
+        }
+        for (i in 0 until lista.length()) {
+            if (lista.optJSONObject(i) == null) {
+                throw BackupInvalidoException("A tabela \"$tabela\" tem um item inválido (posição ${i + 1}).")
+            }
+        }
     }
 
     val classes = root.optJSONArray("classes")
