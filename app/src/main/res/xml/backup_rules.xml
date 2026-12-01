@@ -1,2 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<full-backup-content />
+<!-- As cópias automáticas (telefones, nascimentos) não vão para o backup em nuvem do Google:
+     expõem dado pessoal e estouram o limite de tamanho do backup do Android. -->
+<full-backup-content>
+    <exclude domain="file" path="backups/" />
+</full-backup-content>
