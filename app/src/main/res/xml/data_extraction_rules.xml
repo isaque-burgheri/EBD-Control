@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
-    <cloud-backup />
+    <!-- Nuvem: sem as cópias automáticas (dado pessoal e tamanho). -->
+    <cloud-backup>
+        <exclude domain="file" path="backups/" />
+    </cloud-backup>
+    <!-- Troca de aparelho por cabo ou Wi-Fi: as cópias vão junto, são o que se quer levar. -->
     <device-transfer />
 </data-extraction-rules>

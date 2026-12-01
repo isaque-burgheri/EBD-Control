@@ -49,8 +49,14 @@ class BackupInvalidoException(mensagem: String) : Exception(mensagem)
 
 /* =========================== EXPORTAÇÃO =========================== */
 
-suspend fun exportarBackup(repo: Repository): String {
-    val d = repo.coletarParaBackup()
+suspend fun exportarBackup(repo: Repository, indentar: Boolean = true): String =
+    exportarBackup(repo.coletarParaBackup(), indentar)
+
+/**
+ * Monta o arquivo a partir de uma fotografia já tirada do banco. [indentar] = false gera o
+ * texto compacto, bem menor — é o que as cópias automáticas usam.
+ */
+fun exportarBackup(d: DadosBackup, indentar: Boolean = true): String {
     val root = JSONObject()
     root.put("versao", VERSAO_BACKUP)
     root.put("geradoEm", System.currentTimeMillis())
@@ -107,7 +113,7 @@ suspend fun exportarBackup(repo: Repository): String {
             .put("observacao", it.observacao)
     })
 
-    return root.toString(2)
+    return if (indentar) root.toString(2) else root.toString()
 }
 
 private inline fun <T> arr(lista: List<T>, monta: (T) -> JSONObject) =
@@ -135,11 +141,11 @@ suspend fun importarBackup(repo: Repository, json: String): Int {
  * Valida e lê o arquivo SEM tocar no banco. Qualquer problema lança antes de haver
  * algo a desfazer — é também o que confere as cópias automáticas depois de gravadas.
  */
-fun lerBackup(json: String): DadosBackup {
+fun lerBackup(json: String, exigirClasses: Boolean = true): DadosBackup {
     val root = try { JSONObject(json) } catch (e: Exception) {
         throw BackupInvalidoException("O arquivo não é um JSON válido.")
     }
-    validarBackup(root)
+    validarBackup(root, exigirClasses)
     return try { lerDados(root) } catch (e: BackupInvalidoException) { throw e } catch (e: Exception) {
         throw BackupInvalidoException("Há um registro incompleto no backup (${e.message}).")
     }
@@ -160,7 +166,7 @@ private val TABELAS_V4 = TABELAS_BASE + listOf(
  * Sem isto, um arquivo `{}` passava direto: o banco era esvaziado, nada era importado
  * e a tela ainda dizia "Backup restaurado".
  */
-private fun validarBackup(root: JSONObject) {
+private fun validarBackup(root: JSONObject, exigirClasses: Boolean) {
     if (!root.has("versao")) {
         throw BackupInvalidoException(
             "Este arquivo não é um backup do EBD Controle (falta o campo \"versao\")."
@@ -189,7 +195,10 @@ private fun validarBackup(root: JSONObject) {
     }
 
     val classes = root.optJSONArray("classes")
-    if (classes == null || classes.length() == 0) {
+    // Restaurar sem classe apagaria tudo sem repor nada. Já conferir uma CÓPIA recém-gravada
+    // não pode exigir isso: um aparelho novo só tem os critérios de fábrica, e a cópia dele
+    // precisa existir para a restauração (que apaga isso) poder seguir.
+    if (exigirClasses && (classes == null || classes.length() == 0)) {
         throw BackupInvalidoException(
             "O backup não tem nenhuma classe — restaurar apagaria tudo sem repor nada."
         )
@@ -197,7 +206,7 @@ private fun validarBackup(root: JSONObject) {
     // Um despejo da sincronização usa os mesmos nomes de array, mas identifica a classe
     // por "uid" em vez de "id". Sem esta checagem ele era aceito e todos os alunos
     // acabavam jogados numa única classe.
-    val primeira = classes.optJSONObject(0)
+    val primeira = classes?.optJSONObject(0)
     if (primeira != null && !primeira.has("id") && primeira.has("uid")) {
         throw BackupInvalidoException(
             "Este arquivo é um despejo da sincronização, não um backup. Restaurá-lo embaralharia as classes."

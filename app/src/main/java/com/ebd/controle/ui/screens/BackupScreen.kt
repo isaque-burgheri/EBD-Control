@@ -120,9 +120,15 @@ fun BackupScreen() {
         ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
         if (uri != null) {
-            ctx.contentResolver.takePersistableUriPermission(
-                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            )
+            val permitido = runCatching {
+                ctx.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            }.isSuccess
+            if (!permitido) {
+                scope.launch { snackbar.showSnackbar("O Android não permitiu guardar o acesso a essa pasta. Escolha outra.") }
+                return@rememberLauncherForActivityResult
+            }
             auto.definirPastaEspelho(uri)
             pastaEspelho = auto.pastaEspelho
             // Primeira cópia já agora, para a pessoa ver que funcionou.

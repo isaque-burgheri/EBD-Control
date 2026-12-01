@@ -41,23 +41,23 @@ class BackupAutomaticoTest : BaseBancoTest() {
     }
 
     @Test
-    fun guardaSoAsUltimasDezDiariasECincoDeSegurancaSemUmaExpulsarAOutra() = runBlocking {
+    fun guardaSoAsUltimas14DiariasE15DeSegurancaSemUmaExpulsarAOutra() = runBlocking {
         val c = celularComDados()
         val auto = automatico(c)
-        repeat(12) { i ->
+        repeat(16) { i ->
             val f = auto.criar(BackupAutomatico.Tipo.DIARIO, "n$i")!!
             f.setLastModified(1_000_000L + i * 1000) // ordem determinística
         }
-        repeat(7) { i ->
+        repeat(17) { i ->
             val f = auto.criar(BackupAutomatico.Tipo.SEGURANCA, "s$i")!!
             f.setLastModified(5_000_000L + i * 1000)
         }
         val copias = auto.listar()
-        assertEquals(10, copias.count { it.tipo == BackupAutomatico.Tipo.DIARIO })
-        assertEquals(5, copias.count { it.tipo == BackupAutomatico.Tipo.SEGURANCA })
-        assertTrue("a mais nova diária foi apagada", copias.any { it.arquivo.name.endsWith("-n11.json") })
+        assertEquals(14, copias.count { it.tipo == BackupAutomatico.Tipo.DIARIO })
+        assertEquals(15, copias.count { it.tipo == BackupAutomatico.Tipo.SEGURANCA })
+        assertTrue("a mais nova diária foi apagada", copias.any { it.arquivo.name.endsWith("-n15.json") })
         assertTrue("a mais velha diária deveria ter saído", copias.none { it.arquivo.name.endsWith("-n0.json") })
-        assertTrue("a mais nova de segurança foi apagada", copias.any { it.arquivo.name.endsWith("-s6.json") })
+        assertTrue("a mais nova de segurança foi apagada", copias.any { it.arquivo.name.endsWith("-s16.json") })
     }
 
     @Test
@@ -101,5 +101,36 @@ class BackupAutomaticoTest : BaseBancoTest() {
         assertTrue(resultado.isFailure)
         assertEquals(1, c.db.classeDao().todosIncl().size)
         assertEquals(1, c.db.alunoDao().todosIncl().size)
+    }
+
+    /** Celular recém-instalado: só os critérios de fábrica, nenhuma classe. */
+    private fun celularNovo() = Celular().also {
+        runBlocking { it.repo.salvarCriterio(CriterioPontuacao(nome = "Critério de fábrica", pontos = 5)) }
+    }
+
+    @Test
+    fun aparelhoNovoSoComCriteriosAindaGeraACopiaDeSeguranca() = runBlocking {
+        val c = celularNovo()
+        assertNotNull(automatico(c).criar(BackupAutomatico.Tipo.SEGURANCA, "restauracao"))
+    }
+
+    @Test
+    fun restaurarUmBackupEmAparelhoNovoFuncionaComACopiaDeSegurancaNoCaminho() = runBlocking {
+        val origem = celularComDados()
+        val arquivo = exportarBackup(origem.repo)
+
+        val novo = celularNovo()
+        // A mesma sequência da tela: cópia de segurança primeiro, restauração depois.
+        automatico(novo).criar(BackupAutomatico.Tipo.SEGURANCA, "restauracao")
+        importarBackup(novo.repo, arquivo)
+
+        assertEquals("Classe Teste", novo.db.classeDao().todosIncl().single().nome)
+    }
+
+    @Test
+    fun aCopiaAutomaticaEhCompactaEMenorQueOBackupExportado() = runBlocking {
+        val c = celularComDados()
+        val copia = automatico(c).criar(BackupAutomatico.Tipo.DIARIO)!!
+        assertTrue(copia.length() < exportarBackup(c.repo).length)
     }
 }

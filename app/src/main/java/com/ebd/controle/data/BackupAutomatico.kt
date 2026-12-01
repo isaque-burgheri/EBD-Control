@@ -11,9 +11,9 @@ import java.time.format.DateTimeFormatter
 /**
  * Cópias de segurança feitas pelo próprio app, sem ninguém precisar lembrar.
  *
- *  - DIARIO: uma por dia, na primeira vez que o app abre. Guarda as últimas 10.
+ *  - DIARIO: uma por dia, na primeira vez que o app abre. Guarda as últimas 14.
  *  - SEGURANCA: feita imediatamente ANTES de restaurar um backup ou resetar o app,
- *    que são as duas ações que apagam tudo. Guarda as últimas 5, separadas das
+ *    que são as duas ações que apagam tudo. Guarda as últimas 15, separadas das
  *    diárias para que uma não expulse a outra.
  *
  * As cópias ficam no armazenamento interno do app, que some se o app for desinstalado.
@@ -26,8 +26,8 @@ import java.time.format.DateTimeFormatter
 class BackupAutomatico(private val ctx: Context, private val repo: Repository) {
 
     enum class Tipo(val prefixo: String, val manter: Int) {
-        DIARIO("diario", 10),
-        SEGURANCA("antes-de", 5)
+        DIARIO("diario", 14),
+        SEGURANCA("antes-de", 15)
     }
 
     data class Copia(val arquivo: File, val tipo: Tipo, val quando: Long)
@@ -51,10 +51,12 @@ class BackupAutomatico(private val ctx: Context, private val repo: Repository) {
      * quem chama antes de apagar dados deve ABORTAR nesse caso.
      */
     suspend fun criar(tipo: Tipo, motivo: String = ""): File? {
+        // Uma única leitura do banco: o texto e a conferência saem da mesma fotografia, então
+        // uma edição no meio não faz a cópia "não conferir". Texto compacto, sem indentação.
         val dados = repo.coletarParaBackup()
         if (dados.total == 0) return null
 
-        val json = exportarBackup(repo)
+        val json = exportarBackup(dados, indentar = false)
         check(pasta.isDirectory || pasta.mkdirs()) { "não foi possível criar a pasta de cópias" }
 
         val sufixo = motivo.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
@@ -65,7 +67,7 @@ class BackupAutomatico(private val ctx: Context, private val repo: Repository) {
         try {
             temporario.writeText(json)
             // Releitura: o mesmo caminho da restauração, sem tocar no banco.
-            val lido = lerBackup(temporario.readText())
+            val lido = lerBackup(temporario.readText(), exigirClasses = false)
             check(lido.total == dados.total) { "a cópia gravada não confere com o banco" }
             check(temporario.renameTo(destino)) { "não foi possível concluir a cópia" }
         } finally {
@@ -73,6 +75,7 @@ class BackupAutomatico(private val ctx: Context, private val repo: Repository) {
         }
 
         rodar(tipo)
+        if (pastaEspelho == null) prefs.edit().putString(PREF_ULTIMO_ERRO, "").apply()
         espelhar(destino)
         return destino
     }
@@ -83,8 +86,12 @@ class BackupAutomatico(private val ctx: Context, private val repo: Repository) {
         if (System.currentTimeMillis() - ultima < VINTE_HORAS) return null
         return try {
             criar(Tipo.DIARIO)
-        } catch (e: Exception) {
-            prefs.edit().putString(PREF_ULTIMO_ERRO, "Cópia diária falhou: ${e.message}").apply()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // Throwable, e não Exception: falta de memória também não pode derrubar o app
+            // toda vez que ele abre.
+            prefs.edit().putString(PREF_ULTIMO_ERRO, "Cópia diária falhou: ${e.message ?: e.javaClass.simpleName}").apply()
             null
         }
     }
@@ -123,7 +130,7 @@ class BackupAutomatico(private val ctx: Context, private val repo: Repository) {
             val existentes = mutableListOf<Pair<String, String>>() // id, nome
             resolver.query(filhos, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c ->
-                while (c.moveToNext()) existentes += c.getString(0) to c.getString(1)
+                while (c.moveToNext()) existentes += c.getString(0) to (c.getString(1) ?: "")
             }
             Tipo.entries.forEach { t ->
                 existentes.filter { it.second.startsWith("ebd-${t.prefixo}-") }
