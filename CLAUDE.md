@@ -103,13 +103,13 @@ exatamente assim que ele ficou em `3` enquanto o nome já estava em `3.2`.
 
 ## Assinatura
 
-**Hoje não existe chave de assinatura própria** (decisão do autor: não haverá). Sem
-`keystore.properties`, o `assembleRelease` sai sem assinatura e não instala; o APK que se instala é
-o de debug, assinado com a chave **do computador que o gerou**. Consequência: trocar de computador
-(ou formatar) impede a atualização por cima e obriga a desinstalar, perdendo dados locais de quem
-não sincronizou. Antes de reinstalar: sincronizar e exportar uma cópia pela tela Backup.
-Se um dia houver chave, `keystore.properties.exemplo` mostra o formato; `.jks` e senha ficam
-fora do git e fora do computador de trabalho.
+O release é assinado com uma **chave fixa e pública** que está no repositório
+(`app/assinatura/ebd-publica.jks`, senha `ebd-controle`, alias `ebd`) — decisão do autor: não
+haverá chave secreta. Assim o APK tem a mesma assinatura em qualquer computador e no GitHub, e cada
+versão instala por cima da anterior. **Nunca troque nem apague esse arquivo**: trocar a chave
+obriga a desinstalar o app em todos os celulares (perde o que não sincronizou). Se existir
+`keystore.properties` (ou os secrets `EBD_*` no GitHub), eles têm prioridade sobre a chave fixa.
+O custo: quem tiver acesso ao código consegue assinar um APK falso com essa chave.
 
 ## Build
 
