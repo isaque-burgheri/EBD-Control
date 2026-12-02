@@ -195,7 +195,7 @@ private fun VisitanteCard(ui: VisitanteUi, ctx: android.content.Context, onConve
                         onClick = {
                             com.ebd.controle.ui.components.abrirWhatsApp(
                                 ctx, v.telefone,
-                                "Olá, ${v.nome.substringBefore(' ')}! Foi uma alegria receber você na EBD. Esperamos você de novo!"
+                                "Olá, ${v.nome.substringBefore(' ')}! Aqui é da EBD (Escola Bíblica Dominical). Foi uma alegria receber você! Esperamos você de novo!"
                             )
                         },
                         contentPadding = PaddingValues(horizontal = 12.dp),
