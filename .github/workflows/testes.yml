@@ -37,4 +37,4 @@ jobs:
           node-version: '22'
       # Roda o Code.gs de verdade contra uma planilha falsa em memória. Não acessa a internet.
       - name: Testar o script da planilha
-        run: node --test appscript/testes/
+        run: node --test 'appscript/testes/*.test.js'

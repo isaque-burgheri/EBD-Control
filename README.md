@@ -155,7 +155,7 @@ Permite que **vários celulares** usem os mesmos dados, compartilhando uma plani
 - **Só uma implantação** do script deve estar em uso, e a URL colada nos celulares tem de ser a
   dela. Duas implantações com versões diferentes do código foi o que desalinhou a planilha.
 - Publicou uma mudança no `Code.gs`? Cole o código e crie uma **nova versão** da mesma
-  implantação (a URL não muda). Os testes do script rodam com `node --test appscript/testes/`.
+  implantação (a URL não muda). Os testes do script rodam com `node --test "appscript/testes/*.test.js"`.
 - `appscript/Diagnostico.gs` (`DIAGNOSTICAR_PLANILHA`) só **lê** e conta linhas, colunas
   deslocadas e datas inválidas, sem mostrar dados pessoais. `appscript/Reparo.gs` conserta uma
   planilha no desenho antigo: rode primeiro `SIMULAR_REPARO_PLANILHA`; ele guarda uma cópia de

@@ -84,7 +84,7 @@ desmarcar tira a pessoa da lista sem apagar o histórico dela.
 `appscript/Code.gs` roda de verdade, numa planilha falsa em memória, com Node (sem internet):
 
 ```bash
-node --test appscript/testes/
+node --test "appscript/testes/*.test.js"
 ```
 
 Mexeu no `Code.gs`? Rode isto e acrescente um teste em `appscript/testes/`. Publicar a mudança

@@ -14,7 +14,7 @@ $implantacao = (Get-Content "appscript\.implantacao" -Raw).Trim()
 if ($implantacao -notmatch '^AKfycb[\w-]+$') { Falhar "appscript\.implantacao não tem um ID de implantação válido." }
 
 Write-Host "1/4 Rodando os testes do script..." -ForegroundColor Cyan
-node --test appscript/testes/
+node --test "appscript/testes/*.test.js"
 if ($LASTEXITCODE -ne 0) { Falhar "Os testes falharam. Nada foi publicado." }
 
 Write-Host "2/4 Enviando o código..." -ForegroundColor Cyan
