@@ -179,12 +179,24 @@ class ChamadaViewModel(app: Application) : AndroidViewModel(app) {
         _presencasExistentes.value = ch?.let { repo.presencasDaChamada(it.id) } ?: emptyList()
     }
 
-    fun salvar(chamada: Chamada, presencas: List<Presenca>, visitantes: List<Visitante>, onDone: () -> Unit) =
-        viewModelScope.launch {
-            repo.salvarChamada(chamada, presencas)
-            visitantes.forEach { repo.salvarVisitante(it) }
-            onDone()
+    /**
+     * Grava tudo numa transação. [onDone] recebe `null` se deu certo ou o erro: a tela
+     * mantém o rascunho quando falha, para a pessoa tentar de novo sem remarcar nada.
+     */
+    fun salvar(
+        chamada: Chamada, presencas: List<Presenca>, visitantes: List<Visitante>,
+        onDone: (Throwable?) -> Unit
+    ) = viewModelScope.launch {
+        val erro = try {
+            repo.salvarChamadaCompleta(chamada, presencas, visitantes)
+            null
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            e
         }
+        onDone(erro)
+    }
 
     /** Exclui a chamada carregada (junto das presenças e da oferta vinculada). */
     fun excluirChamada(onDone: () -> Unit) = viewModelScope.launch {

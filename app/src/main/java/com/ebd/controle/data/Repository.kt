@@ -79,7 +79,20 @@ class Repository(private val db: AppDatabase) {
     suspend fun inserirPresencas(lista: List<Presenca>) =
         presencaDao.inserirVarias(lista.map { it.copy(uid = it.uid ?: novoUid(), updatedAt = agora(), deleted = false) })
 
-    suspend fun salvarChamada(chamada: Chamada, presencas: List<Presenca>): Long {
+    /**
+     * Grava a chamada, as presenças e os visitantes do dia numa transação só: ou entra
+     * tudo, ou nada. Sem isso, uma falha no meio deixava a chamada gravada sem as
+     * presenças, ou o contrário, e o professor achava que tinha salvado.
+     */
+    suspend fun salvarChamadaCompleta(
+        chamada: Chamada, presencas: List<Presenca>, visitantes: List<Visitante>
+    ): Long = db.withTransaction {
+        val id = salvarChamada(chamada, presencas)
+        visitantes.forEach { salvarVisitante(it) }
+        id
+    }
+
+    suspend fun salvarChamada(chamada: Chamada, presencas: List<Presenca>): Long = db.withTransaction {
         val t = agora()
         val (ini, fim) = chamada.data.intervaloDoDiaUtc()
         val existente = chamadaDao.buscarNoDia(chamada.classeId, ini, fim)
@@ -103,7 +116,7 @@ class Repository(private val db: AppDatabase) {
         // A oferta vive em `chamadas.oferta`. O lançamento financeiro espelhado que
         // existia aqui morreu junto com a tela de Finanças, e era ele que duplicava a
         // receita quando o vínculo chamada->lançamento se perdia.
-        return cid
+        cid
     }
 
     /** Chamada já registrada para uma classe numa data (null se não existir). */

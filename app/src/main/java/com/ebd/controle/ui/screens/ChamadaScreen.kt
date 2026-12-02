@@ -33,12 +33,11 @@ import com.ebd.controle.data.hojeMillis
 import com.ebd.controle.ui.ChamadaViewModel
 import com.ebd.controle.ui.components.DateField
 import com.ebd.controle.ui.components.Dropdown
+import com.ebd.controle.ui.components.ConfirmarAcao
 import com.ebd.controle.ui.components.MarcaToggle
 import com.ebd.controle.ui.components.EfeitoPixel
 import com.ebd.controle.ui.theme.Azul
 import kotlinx.coroutines.launch
-
-private data class Marca(val presente: Boolean, val biblia: Boolean, val revista: Boolean)
 
 /*
  * Savers para o estado do formulário sobreviver à recriação da Activity (rotação,
@@ -62,6 +61,17 @@ private val marcasSaver = listSaver<SnapshotStateMap<Long, Marca>, String>(
         }
     }
 )
+
+/** Troca de classe ou de data pedida enquanto há rascunho: espera a confirmação. */
+private sealed interface TrocaDeChamada {
+    data class Classe(val id: Long) : TrocaDeChamada
+    data class Data(val millis: Long) : TrocaDeChamada
+
+    fun aplicar(definirClasse: (Long) -> Unit, definirData: (Long) -> Unit) = when (this) {
+        is Classe -> definirClasse(id)
+        is Data -> definirData(millis)
+    }
+}
 
 /**
  * Nome e telefone viram duas entradas seguidas da lista, em vez de um campo só com
@@ -103,6 +113,11 @@ fun ChamadaScreen() {
     var data by rememberSaveable { mutableStateOf(hojeMillis()) }
     var licao by rememberSaveable { mutableStateOf("") }
     var oferta by rememberSaveable { mutableStateOf("") }
+    // Lição e oferta só viram "rascunho" depois que a pessoa mexe nelas; o que vem de uma
+    // chamada já gravada não conta, e não pode sobrescrever o que ela digitou.
+    var camposEditados by rememberSaveable { mutableStateOf(false) }
+    var salvando by remember { mutableStateOf(false) }
+    var trocaPedida by remember { mutableStateOf<TrocaDeChamada?>(null) }
     val marcas = rememberSaveable(saver = marcasSaver) { mutableStateMapOf<Long, Marca>() }
     var confirmarExcluir by rememberSaveable { mutableStateOf(false) }
 
@@ -119,10 +134,9 @@ fun ChamadaScreen() {
     val editando = chamadaExistente != null
 
     // Escolhe a primeira classe no começo, e se a classe atual for removida remotamente.
+    // Com a lista ainda vazia (ViewModel novo ao voltar para a aba) a classe atual é mantida.
     LaunchedEffect(classes) {
-        if (classeId == null || classes.none { it.id == classeId }) {
-            classeId = classes.firstOrNull()?.id
-        }
+        classeId = classeEscolhida(classeId, classes)
     }
 
     // Zerar o formulário é decisão de troca de contexto, não de recomposição. Guardar o
@@ -133,8 +147,12 @@ fun ChamadaScreen() {
 
     LaunchedEffect(contextoAtual) {
         if (contextoCarregado != contextoAtual) {
+            // Outra classe ou outro domingo: o rascunho inteiro é do contexto antigo.
             marcas.clear()
             tocados.clear()
+            visitantesNovos.clear()
+            visNome = ""; visTel = ""
+            licao = ""; oferta = ""; camposEditados = false
             contextoCarregado = contextoAtual
         }
         classeId?.let { vm.carregar(it, data) }
@@ -144,22 +162,23 @@ fun ChamadaScreen() {
     // fazia `marcas.clear()` aqui: qualquer reemissão do Room — um sync a cada 15 min, ou
     // o outro professor salvando a mesma chamada — apagava as marcações em andamento.
     LaunchedEffect(alunos, presencasExistentes) {
-        val porAluno = presencasExistentes.associateBy { it.alunoId }
-        alunos.forEach { a ->
-            if (a.id in tocados) return@forEach
-            val p = porAluno[a.id]
-            marcas[a.id] = if (p != null) Marca(p.presente, p.biblia, p.revista)
-                           else Marca(false, false, false)
-        }
-        // Aluno que saiu da classe não deve continuar contando como presente.
-        marcas.keys.retainAll(alunos.mapTo(HashSet()) { it.id })
+        // Ver ChamadaRascunho.kt: lista de alunos ainda vazia não muda nada.
+        val novas = reconciliarMarcas(marcas.toMap(), tocados.toList(), alunos, presencasExistentes)
+        marcas.keys.retainAll(novas.keys)
+        marcas.putAll(novas)
     }
 
     // Pré-preenche lição e oferta a partir da chamada carregada
     LaunchedEffect(chamadaExistente) {
+        if (camposEditados) return@LaunchedEffect   // o que a pessoa digitou não é sobrescrito
         val ch = chamadaExistente
         licao = if (ch != null && ch.licao > 0) ch.licao.toString() else ""
         oferta = if (ch != null && ch.oferta > 0.0) ofertaParaTexto(ch.oferta) else ""
+    }
+
+    val rascunhoPendente = temRascunho(tocados.toList(), camposEditados, visitantesNovos.size, visNome, visTel)
+    val pedirTroca = { troca: TrocaDeChamada ->
+        if (rascunhoPendente) trocaPedida = troca else troca.aplicar({ classeId = it }, { data = it })
     }
 
     val presentes = marcas.values.count { it.presente }
@@ -175,9 +194,9 @@ fun ChamadaScreen() {
             item {
                 Spacer(Modifier.height(8.dp))
                 Dropdown("Classe", classes.map { it.nome }, classeIdx,
-                    { idx -> classes.getOrNull(idx)?.let { classeId = it.id } })
+                    { idx -> classes.getOrNull(idx)?.let { pedirTroca(TrocaDeChamada.Classe(it.id)) } })
                 Spacer(Modifier.height(8.dp))
-                DateField("Data da aula", data, onPick = { data = it })
+                DateField("Data da aula", data, onPick = { pedirTroca(TrocaDeChamada.Data(it)) })
                 if (editando) {
                     Spacer(Modifier.height(8.dp))
                     Surface(
@@ -195,10 +214,10 @@ fun ChamadaScreen() {
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(licao, { licao = it }, label = { Text("Lição") },
+                    OutlinedTextField(licao, { licao = it; camposEditados = true }, label = { Text("Lição") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(oferta, { oferta = it }, label = { Text("Oferta (R$)") },
+                    OutlinedTextField(oferta, { oferta = it; camposEditados = true }, label = { Text("Oferta (R$)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true, modifier = Modifier.weight(1f))
                 }
@@ -277,8 +296,13 @@ fun ChamadaScreen() {
             item {
                 Spacer(Modifier.height(16.dp))
                 Button(
+                    enabled = !salvando,
                     onClick = {
                         val cid = classeId ?: return@Button
+                        // Nome digitado e ainda sem o "+" também é visitante: antes se perdia
+                        // em silêncio ao salvar.
+                        val extra = if (visNome.isNotBlank()) listOf(visNome.trim() to visTel.trim()) else emptyList()
+                        val novos = visitantesNovos.toList() + extra
                         // Parte da chamada existente em vez de montar uma nova: o
                         // formulário não tem campo de dízimos, e um objeto novo traria
                         // 0.0 que o sync espalharia para os outros aparelhos.
@@ -286,23 +310,37 @@ fun ChamadaScreen() {
                             classeId = cid, data = data,
                             licao = licao.toIntOrNull() ?: 0,
                             oferta = oferta.replace(",", ".").toDoubleOrNull() ?: 0.0,
-                            visitantes = (chamadaExistente?.visitantes ?: 0) + visitantesNovos.size
+                            visitantes = (chamadaExistente?.visitantes ?: 0) + novos.size
                         )
                         val presencas = alunos.map {
                             val mk = marcas[it.id] ?: Marca(false, false, false)
                             Presenca(chamadaId = 0, alunoId = it.id,
                                 presente = mk.presente, biblia = mk.biblia, revista = mk.revista)
                         }
-                        val visitantes = visitantesNovos.map {
+                        val visitantes = novos.map {
                             Visitante(nome = it.first, telefone = it.second, data = data, classeId = cid)
                         }
                         val eraEdicao = editando
-                        vm.salvar(chamada, presencas, visitantes) {
+                        salvando = true
+                        vm.salvar(chamada, presencas, visitantes) { erro ->
+                            salvando = false
+                            if (erro != null) {
+                                // Nada foi gravado e o rascunho continua na tela.
+                                scope.launch {
+                                    snackbar.showSnackbar(
+                                        "Não foi possível salvar: ${erro.message ?: "erro desconhecido"}. " +
+                                            "Suas marcações continuam aqui; tente de novo."
+                                    )
+                                }
+                                return@salvar
+                            }
                             scope.launch {
                                 snackbar.showSnackbar(if (eraEdicao) "Chamada atualizada!" else "Chamada salva!")
                             }
                             festa++ // só visual: toca o efeito, não mexe nos dados
                             visitantesNovos.clear()
+                            visNome = ""; visTel = ""
+                            camposEditados = false
                             // Salvo, o banco volta a ser a verdade: solta a precedência
                             // dos toques para o recarregamento abaixo valer.
                             tocados.clear()
@@ -330,6 +368,20 @@ fun ChamadaScreen() {
                 }
                 Spacer(Modifier.height(24.dp))
             }
+        }
+
+        trocaPedida?.let { troca ->
+            ConfirmarAcao(
+                titulo = "Trocar sem salvar?",
+                texto = "Há marcações, visitantes ou valores digitados que ainda não foram salvos. " +
+                    "Trocar de classe ou de data descarta tudo isso.",
+                rotuloConfirmar = "Descartar e trocar",
+                onConfirmar = {
+                    trocaPedida = null
+                    troca.aplicar({ classeId = it }, { data = it })
+                },
+                onCancelar = { trocaPedida = null }
+            )
         }
 
         if (confirmarExcluir) {
