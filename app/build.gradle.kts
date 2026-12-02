@@ -130,8 +130,6 @@ dependencies {
     // nunca foram usados.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
-    // Sincronização automática (agendamento em segundo plano + ciclo de vida do app)
-    implementation("androidx.work:work-runtime-ktx:2.11.2")
     implementation("androidx.lifecycle:lifecycle-process:2.8.6")
 
     debugImplementation("androidx.compose.ui:ui-tooling")

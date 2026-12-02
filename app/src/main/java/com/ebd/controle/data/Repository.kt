@@ -9,6 +9,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 
 class Repository(private val db: AppDatabase) {
     private val classeDao = db.classeDao()
@@ -22,7 +23,36 @@ class Repository(private val db: AppDatabase) {
     private val contribuicaoDao = db.contribuicaoDao()
 
     private fun novoUid() = UUID.randomUUID().toString()
-    private fun agora() = System.currentTimeMillis()
+
+    /**
+     * Carimbo de alteração (`updatedAt`), sempre ESTRITAMENTE crescente neste aparelho. A planilha
+     * só aceita o que é maior que o que ela já tem; com o relógio puro, duas edições no mesmo
+     * milissegundo, ou um relógio acertado para trás, fariam a edição mais nova ser descartada.
+     */
+    private val ultimoCarimbo = AtomicLong(0L)
+    private fun agora(): Long {
+        val relogio = System.currentTimeMillis()
+        return ultimoCarimbo.updateAndGet { maxOf(relogio, it + 1) }
+    }
+
+    /**
+     * Garante que os próximos carimbos passem do maior que já existe no banco (inclusive o que
+     * veio de outro celular com relógio adiantado). Chamar uma vez ao abrir o app.
+     */
+    suspend fun semearCarimbo() {
+        val maior = maxOf(
+            classeDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
+            alunoDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
+            chamadaDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
+            presencaDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
+            revistaAlunoDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
+            criterioDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
+            pontoDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
+            visitanteDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
+            contribuicaoDao.todasIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L
+        )
+        ultimoCarimbo.updateAndGet { maxOf(it, maior) }
+    }
 
     // ---------------- Classes ----------------
     val classes = classeDao.observarTodas()
@@ -378,15 +408,17 @@ class Repository(private val db: AppDatabase) {
 
     /** Monta o JSON com TODOS os registros locais (inclusive excluídos), usando uids. */
     suspend fun montarPayloadSync(): JSONObject {
-        val cls = classeDao.todosIncl()
-        val alu = alunoDao.todosIncl()
-        val cha = chamadaDao.todosIncl()
-        val pre = presencaDao.todosIncl()
-        val rev = revistaAlunoDao.todosIncl()
-        val cri = criterioDao.todosIncl()
-        val pts = pontoDao.todosIncl()
-        val vis = visitanteDao.todosIncl()
-        val ctb = contribuicaoDao.todasIncl()
+        // As nove leituras numa transação só: um retrato único do banco. Sem isso, uma gravação
+        // entre duas leituras levaria, por exemplo, presenças de uma chamada que não foi enviada.
+        val r = db.withTransaction {
+            RetratoDoBanco(
+                classeDao.todosIncl(), alunoDao.todosIncl(), chamadaDao.todosIncl(),
+                presencaDao.todosIncl(), revistaAlunoDao.todosIncl(), criterioDao.todosIncl(),
+                pontoDao.todosIncl(), visitanteDao.todosIncl(), contribuicaoDao.todasIncl()
+            )
+        }
+        val cls = r.cls; val alu = r.alu; val cha = r.cha; val pre = r.pre; val rev = r.rev
+        val cri = r.cri; val pts = r.pts; val vis = r.vis; val ctb = r.ctb
 
         val uidClasse = cls.associate { it.id to (it.uid ?: "") }
         val uidAluno = alu.associate { it.id to (it.uid ?: "") }
@@ -651,3 +683,10 @@ private fun jInt(o: JSONObject, k: String): Int = jLong(o, k).toInt()
 private fun jDouble(o: JSONObject, k: String): Double = when (val v = o.opt(k)) {
     is Number -> v.toDouble(); is String -> v.toDoubleOrNull() ?: 0.0; else -> 0.0
 }
+
+/** Todas as tabelas lidas na mesma transação (ver `montarPayloadSync`). */
+private class RetratoDoBanco(
+    val cls: List<Classe>, val alu: List<Aluno>, val cha: List<Chamada>, val pre: List<Presenca>,
+    val rev: List<RevistaAluno>, val cri: List<CriterioPontuacao>, val pts: List<PontoLancamento>,
+    val vis: List<Visitante>, val ctb: List<ContribuicaoProfessor>
+)

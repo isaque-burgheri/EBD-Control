@@ -1,6 +1,9 @@
 package com.ebd.controle
 
 import android.app.Application
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import com.ebd.controle.data.AppDatabase
 import com.ebd.controle.data.BackupAutomatico
 import com.ebd.controle.data.Repository
@@ -18,6 +21,8 @@ class EBDApp : Application() {
         super.onCreate()
         val db = AppDatabase.get(this)
         repository = Repository(db)
+        // Carimbos novos precisam passar do maior que já está no banco (relógio atrasado/adiantado).
+        CoroutineScope(Dispatchers.IO).launch { repository.semearCarimbo() }
         syncManager = SyncManager(this, repository, db)
         syncManager.iniciar()
         backupAutomatico = BackupAutomatico(this, repository)

@@ -55,21 +55,39 @@ object SyncEngine {
             if (!resp.isSuccessful) {
                 throw IllegalStateException("Erro de rede (HTTP ${resp.code})")
             }
-            if (corpo.isBlank()) return JSONObject()
-
-            val json = try {
-                JSONObject(corpo)
-            } catch (e: Exception) {
-                // Normalmente acontece quando a URL está errada e o Google devolve
-                // uma página HTML de login em vez do JSON.
-                throw IllegalStateException("Resposta inesperada da planilha. Confira a URL do Apps Script.")
-            }
-
-            // doPost devolve { ok, dados }; doGet devolve os dados direto.
-            if (json.has("ok") && !json.optBoolean("ok", true)) {
-                throw IllegalStateException(json.optString("erro", "Erro no servidor"))
-            }
-            return if (json.has("dados")) json.getJSONObject("dados") else json
+            return interpretar(corpo)
         }
+    }
+
+    /**
+     * Transforma o corpo da resposta nos dados da planilha, ou lança erro. Só é "sucesso" o que
+     * tem a cara do que o script devolve (as listas de classes e alunos): corpo vazio, `{}` ou
+     * JSON de outro serviço não podem virar "Sincronizado", porque o app marcaria a última
+     * sincronização e ninguém desconfiaria de que nada chegou à nuvem.
+     */
+    internal fun interpretar(corpo: String): JSONObject {
+        if (corpo.isBlank()) throw IllegalStateException("A planilha não respondeu. Tente de novo.")
+
+        val json = try {
+            JSONObject(corpo)
+        } catch (e: Exception) {
+            // Normalmente acontece quando a URL está errada e o Google devolve
+            // uma página HTML de login em vez do JSON.
+            throw IllegalStateException("Resposta inesperada da planilha. Confira a URL do Apps Script.")
+        }
+
+        // doPost devolve { ok, dados }; doGet devolve os dados direto.
+        if (json.has("ok") && !json.optBoolean("ok", true)) {
+            throw IllegalStateException(json.optString("erro", "Erro no servidor"))
+        }
+        val dados = when {
+            json.has("dados") -> json.optJSONObject("dados")
+            json.has("ok") -> null
+            else -> json
+        }
+        if (dados == null || dados.optJSONArray("classes") == null || dados.optJSONArray("alunos") == null) {
+            throw IllegalStateException("Resposta inesperada da planilha. Confira a URL do Apps Script.")
+        }
+        return dados
     }
 }
