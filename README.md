@@ -46,9 +46,8 @@ o Gradle ou o próprio fluxo na branch `master`. Também pode ser iniciado em
 **Actions → Gerar APK → Run workflow**. O ZIP com o APK fica em **Artifacts** por 14 dias.
 Mudanças apenas na documentação não disparam a compilação.
 
-Sem assinatura configurada, gera uma instalação de teste separada (`com.ebd.controle.debug`,
-versão com sufixo `-teste`), com dados próprios. Ela não atualiza o app principal.
-A assinatura de debug pode mudar entre execuções.
+Gera o **release** (`com.ebd.controle`) assinado com a chave fixa do repositório
+(`app/assinatura/ebd-publica.jks`); cada versão instala por cima da anterior.
 
 Para gerar o **release que atualiza o app principal**, cadastre em
 **Settings → Secrets and variables → Actions** estes quatro secrets:
@@ -71,7 +70,10 @@ O `assembleRelease` só gera um APK **instalável** se houver uma chave de assin
 `keystore.properties` ele sai **sem assinatura** (`app-release-unsigned.apk`), que o Android
 recusa instalar.
 
-**Estado atual do projeto:** não há chave de assinatura própria. Na prática, isso significa:
+**Estado atual do projeto:** o release usa a chave fixa e pública `app/assinatura/ebd-publica.jks`
+(senha `ebd-controle`, alias `ebd`), então `./gradlew :app:assembleRelease` já gera um APK
+instalável e atualizável em qualquer computador. **Não troque nem apague essa chave.**
+O que vale abaixo é para quem não tiver esse arquivo:
 
 - Um APK de **debug** (`assembleDebug`) instala, mas é assinado com a chave de debug **daquele
   computador**. Outro computador (ou o mesmo, depois de formatar) gera outra chave, e o Android

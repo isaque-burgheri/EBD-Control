@@ -18,6 +18,7 @@ plugins {
  * por cima: a chave de debug e descartavel e muda de maquina para maquina, e foi
  * isso que obrigou a desinstalar o app na virada da 3.2 para a 3.3.
  */
+val chavePublica = rootProject.file("app/assinatura/ebd-publica.jks")
 val arquivoChave = rootProject.file("keystore.properties")
 val chaveConfigurada = arquivoChave.exists()
 val propsChave = Properties().apply {
@@ -55,6 +56,15 @@ android {
                 keyAlias = propsChave.getProperty("keyAlias")
                 keyPassword = propsChave.getProperty("keyPassword")
             }
+        } else if (chavePublica.exists()) {
+            // Chave fixa do repositório (senha pública, de propósito): garante a MESMA assinatura
+            // em qualquer computador e no GitHub, então cada versão instala por cima da anterior.
+            create("release") {
+                storeFile = chavePublica
+                storePassword = "ebd-controle"
+                keyAlias = "ebd"
+                keyPassword = "ebd-controle"
+            }
         }
     }
 
@@ -64,7 +74,7 @@ android {
             versionNameSuffix = "-teste"
         }
         release {
-            if (chaveConfigurada) signingConfig = signingConfigs.getByName("release")
+            if (chaveConfigurada || chavePublica.exists()) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

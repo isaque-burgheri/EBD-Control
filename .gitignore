@@ -24,3 +24,5 @@ keystore.properties
 .clasp.json
 appscript/.implantacao
 appscript/.publicar/
+# Exceção: a chave fixa e pública do app (senha no build.gradle.kts), para a assinatura ser sempre a mesma.
+!app/assinatura/ebd-publica.jks

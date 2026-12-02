@@ -50,8 +50,10 @@ jobs:
           valores = [os.environ.get(n, "") for n in nomes]
           if any(valores) and not all(valores):
               raise SystemExit("Assinatura incompleta: configure os quatro secrets EBD de assinatura.")
-          release = all(valores)
-          if release:
+          segredos = all(valores)
+          # Sem secrets, vale a chave fixa do repositório (app/assinatura): mesma assinatura sempre.
+          release = segredos or Path("app/assinatura/ebd-publica.jks").exists()
+          if segredos:
               chave = Path(os.environ["RUNNER_TEMP"]) / "ebd-release.jks"
               chave.write_bytes(base64.b64decode(valores[0], validate=True))
               chave.chmod(0o600)
