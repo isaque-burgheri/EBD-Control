@@ -35,6 +35,7 @@ import com.ebd.controle.ui.components.Kicker
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.automirrored.filled.Chat
 import com.ebd.controle.data.FALTAS_PARA_ALERTA
 import com.ebd.controle.data.hojeMillis
 import com.ebd.controle.ui.nav.navegar
@@ -93,6 +94,14 @@ fun DashboardScreen(nav: NavController) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text("${m.faltas} faltas", style = MaterialTheme.typography.labelLarge)
+                        if (m.telefone.isNotBlank()) {
+                            val ctx = androidx.compose.ui.platform.LocalContext.current
+                            IconButton(onClick = {
+                                com.ebd.controle.ui.components.abrirWhatsApp(
+                                    ctx, m.telefone, "Olá, ${m.nome.substringBefore(' ')}! Sentimos a sua falta na EBD. Está tudo bem? Um abraço!"
+                                )
+                            }) { Icon(Icons.AutoMirrored.Filled.Chat, "Chamar ${m.nome} pelo WhatsApp") }
+                        }
                     }
                     Spacer(Modifier.height(8.dp))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

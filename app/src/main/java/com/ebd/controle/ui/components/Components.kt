@@ -297,3 +297,20 @@ fun realceChipColors() = FilterChipDefaults.filterChipColors(
     selectedContainerColor = Realce,
     selectedLabelColor = RealceConteudo
 )
+
+/**
+ * Abre a conversa do WhatsApp com o texto sugerido; quem toca em enviar é a pessoa.
+ * Telefone que não parece brasileiro, ou celular sem WhatsApp instalado, vira um aviso.
+ */
+fun abrirWhatsApp(ctx: android.content.Context, telefone: String, mensagem: String) {
+    val link = com.ebd.controle.data.linkWhatsApp(telefone, mensagem)
+    if (link == null) {
+        android.widget.Toast.makeText(ctx, "Telefone inválido ou ausente.", android.widget.Toast.LENGTH_LONG).show()
+        return
+    }
+    try {
+        ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link)))
+    } catch (e: android.content.ActivityNotFoundException) {
+        android.widget.Toast.makeText(ctx, "Não foi possível abrir o WhatsApp.", android.widget.Toast.LENGTH_LONG).show()
+    }
+}

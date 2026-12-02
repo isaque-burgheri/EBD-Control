@@ -190,6 +190,18 @@ private fun VisitanteCard(ui: VisitanteUi, ctx: android.content.Context, onConve
                         Text("Ligar", fontSize = 13.sp) 
                     }
                 }
+                if (v.telefone.isNotBlank()) {
+                    OutlinedButton(
+                        onClick = {
+                            com.ebd.controle.ui.components.abrirWhatsApp(
+                                ctx, v.telefone,
+                                "Olá, ${v.nome.substringBefore(' ')}! Foi uma alegria receber você na EBD. Esperamos você de novo!"
+                            )
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("WhatsApp", fontSize = 13.sp) }
+                }
                 if (onConverter != null) {
                     Button(
                         onClick = onConverter,

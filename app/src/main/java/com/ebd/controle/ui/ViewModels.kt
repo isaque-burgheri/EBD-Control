@@ -18,7 +18,8 @@ private fun Application.repo() = (this as EBDApp).repository
 /* ----------------------- UI models ----------------------- */
 data class AniversarianteUi(
     val nome: String, val classe: String, val dataNascimento: Long,
-    val idadeQueFara: Int, val diaSemana: String, val diasAte: Long, val quando: String
+    val idadeQueFara: Int, val diaSemana: String, val diasAte: Long, val quando: String,
+    val telefone: String = ""
 )
 data class ChamadaResumoUi(
     val data: Long, val licao: Int, val presentes: Int, val total: Int, val pct: Float, val oferta: Double
@@ -842,7 +843,7 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val info = calcularAniversario(a.dataNascimento!!)
                 AniversarianteUi(a.nome, nomesClasse[a.classeId] ?: "", a.dataNascimento,
-                    info.idadeQueFara, info.diaSemana, info.diasAte, quandoLabel(info.diasAte))
+                    info.idadeQueFara, info.diaSemana, info.diasAte, quandoLabel(info.diasAte), a.telefone)
             } catch (e: Exception) { null }
         }.filter { it.diasAte <= 30 }.sortedBy { it.diasAte }
 
@@ -869,7 +870,7 @@ class AniversariantesViewModel(app: Application) : AndroidViewModel(app) {
                 try {
                     val info = calcularAniversario(a.dataNascimento!!)
                     AniversarianteUi(a.nome, nomes[a.classeId] ?: "", a.dataNascimento,
-                        info.idadeQueFara, info.diaSemana, info.diasAte, quandoLabel(info.diasAte))
+                        info.idadeQueFara, info.diaSemana, info.diasAte, quandoLabel(info.diasAte), a.telefone)
                 } catch (e: Exception) {
                     null
                 }

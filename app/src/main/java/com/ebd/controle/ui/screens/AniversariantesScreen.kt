@@ -6,6 +6,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cake
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.ui.platform.LocalContext
+import com.ebd.controle.ui.components.abrirWhatsApp
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -78,12 +81,20 @@ private fun androidx.compose.foundation.lazy.LazyListScope.secao(titulo: String,
                 supportingContent = { Text("${a.classe} • ${a.diaSemana}, ${formatarData(a.dataNascimento)}") },
                 leadingContent = { Icon(Icons.Filled.Cake, null, tint = Vermelho) },
                 trailingContent = {
+                    val ctx = LocalContext.current
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(horizontalAlignment = Alignment.End) {
                         Text(if (a.diasAte == 0L) "Hoje!" else "em ${a.diasAte} dias", 
                             fontSize = 12.sp, 
                             fontWeight = FontWeight.Bold,
                             color = if (a.diasAte == 0L) Vermelho else MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("faz ${a.idadeQueFara} anos", fontSize = 12.sp)
+                    }
+                    if (a.telefone.isNotBlank()) {
+                        IconButton(onClick = {
+                            abrirWhatsApp(ctx, a.telefone, "Parabéns, ${a.nome.substringBefore(' ')}! Deus abençoe a sua vida. Um abraço da EBD.")
+                        }) { Icon(Icons.AutoMirrored.Filled.Chat, "Enviar parabéns a ${a.nome} pelo WhatsApp") }
+                    }
                     }
                 }
             )
