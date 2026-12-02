@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.PersonSearch
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -35,7 +36,6 @@ import com.ebd.controle.ui.components.Kicker
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.ui.graphics.Color
-import androidx.compose.material.icons.automirrored.filled.Chat
 import com.ebd.controle.data.FALTAS_PARA_ALERTA
 import com.ebd.controle.data.hojeMillis
 import com.ebd.controle.ui.nav.navegar
@@ -82,30 +82,15 @@ fun DashboardScreen(nav: NavController) {
             ) { navegar(nav, "visitantes") }
         }
 
-        // ----- Faltas seguidas: só aparece quando há alguém para procurar -----
+        // ----- Faltas seguidas: um aviso curto; a lista completa fica na tela Faltantes -----
         if (s.emFalta.isNotEmpty()) {
-            item { SecaoTitulo("Para procurar", "$FALTAS_PARA_ALERTA faltas seguidas ou mais") }
-            items(s.emFalta, key = { it.alunoId }) { m ->
-                Column {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(m.nome, style = MaterialTheme.typography.titleMedium)
-                            Text(m.classeNome, style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text("${m.faltas} faltas", style = MaterialTheme.typography.labelLarge)
-                        if (m.telefone.isNotBlank()) {
-                            val ctx = androidx.compose.ui.platform.LocalContext.current
-                            IconButton(onClick = {
-                                com.ebd.controle.ui.components.abrirWhatsApp(
-                                    ctx, m.telefone, "Olá, ${m.nome.substringBefore(' ')}! Sentimos a sua falta na EBD. Está tudo bem? Um abraço!"
-                                )
-                            }) { Icon(Icons.AutoMirrored.Filled.Chat, "Chamar ${m.nome} pelo WhatsApp") }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                }
+            item {
+                LinhaAcao(
+                    titulo = "Para procurar",
+                    detalhe = "${s.emFalta.size} com $FALTAS_PARA_ALERTA faltas seguidas ou mais",
+                    icone = Icons.Filled.PersonSearch,
+                    destaque = false
+                ) { nav.navigate("faltantes") }
             }
         }
 
@@ -146,6 +131,7 @@ fun DashboardScreen(nav: NavController) {
                     Triple("Contribuições", Icons.Filled.VolunteerActivism, "contribuicoes"),
                     Triple("Classes", Icons.Filled.School, "classes"),
                     Triple("Aniversários", Icons.Filled.Cake, "aniversarios"),
+                    Triple("Faltantes", Icons.Filled.PersonSearch, "faltantes"),
                     Triple("Backup", Icons.Filled.CloudSync, "backup")
                 ).chunked(2).forEach { par ->
                     Row(Modifier.height(IntrinsicSize.Min),

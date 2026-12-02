@@ -95,10 +95,10 @@ continua sendo manual: colar o código e criar uma **nova versão** da implanta�
 **Uma linha só**, em `app/build.gradle.kts`:
 
 ```kotlin
-val versao = "3.8"
+val versao = "3.9"
 ```
 
-O `versionCode` é calculado (`3*100 + 8 = 308`). Nunca edite o `versionCode` à mão — foi
+O `versionCode` é calculado (`3*100 + 9 = 309`). Nunca edite o `versionCode` à mão — foi
 exatamente assim que ele ficou em `3` enquanto o nome já estava em `3.2`.
 
 ## Assinatura
