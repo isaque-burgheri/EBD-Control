@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -430,6 +431,20 @@ private fun AbaRanking(
             return@Column
         }
 
+        var previaAberta by remember { mutableStateOf(false) }
+        OutlinedButton(onClick = { previaAberta = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text("Compartilhar como imagem")
+        }
+        if (previaAberta) {
+            val titulo = if (classeRankingId == null) "Todas as classes" else opcoesFiltro[filtroIdx]
+            PreviaDoRanking(
+                titulo = titulo, subtitulo = trimestre.rotulo,
+                ranking = ranking.map { it.aluno.nome to it.pontos },
+                onFechar = { previaAberta = false }
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+
         LazyColumn {
             itemsIndexed(ranking) { idx, linha ->
                 LinhaRanking(idx + 1, linha)
@@ -595,5 +610,38 @@ private fun CriterioEditDialog(
             ) { Text("Salvar") }
         },
         dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } }
+    )
+}
+
+/** Mostra a imagem como ficará, com a opção de esconder os nomes, antes de compartilhar. */
+@Composable
+private fun PreviaDoRanking(titulo: String, subtitulo: String, ranking: List<Pair<String, Int>>, onFechar: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var ocultar by remember { mutableStateOf(false) }
+    val bmp = remember(ranking, ocultar, titulo, subtitulo) {
+        com.ebd.controle.ui.desenharRanking(titulo, subtitulo, com.ebd.controle.ui.linhasDaImagem(ranking, ocultar))
+    }
+    AlertDialog(
+        onDismissRequest = onFechar,
+        title = { Text("Compartilhar ranking") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                androidx.compose.foundation.Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = "Prévia da imagem do ranking de $titulo, $subtitulo",
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Esconder os nomes", Modifier.weight(1f))
+                    Switch(checked = ocultar, onCheckedChange = { ocultar = it },
+                        colors = com.ebd.controle.ui.components.realceSwitchColors())
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { com.ebd.controle.ui.compartilharImagem(ctx, bmp); onFechar() }) { Text("Compartilhar") }
+        },
+        dismissButton = { TextButton(onClick = onFechar) { Text("Cancelar") } }
     )
 }
