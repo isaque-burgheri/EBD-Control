@@ -18,6 +18,15 @@ node --test appscript/testes/
 if ($LASTEXITCODE -ne 0) { Falhar "Os testes falharam. Nada foi publicado." }
 
 Write-Host "2/4 Enviando o código..." -ForegroundColor Cyan
+# No Google o arquivo principal se chama EBD-Sync; aqui é Code.gs. Montar uma pasta temporária com
+# os nomes certos evita criar o código em dobro (o que quebraria a planilha).
+$pasta = "appscript\.publicar"
+if (Test-Path $pasta) { Remove-Item $pasta -Recurse -Force }
+New-Item -ItemType Directory $pasta | Out-Null
+Copy-Item "appscript\Code.gs" "$pasta\EBD-Sync.gs"
+Copy-Item "appscript\Diagnostico.gs" "$pasta\Diagnostico.gs"
+Copy-Item "appscript\Reparo.gs" "$pasta\Reparo.gs"
+Copy-Item "appscript\appsscript.json" "$pasta\appsscript.json"
 clasp push --force
 if ($LASTEXITCODE -ne 0) { Falhar "clasp push falhou. Nada foi publicado." }
 

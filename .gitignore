@@ -23,3 +23,4 @@ keystore.properties
 # Publicação do script (IDs ligados à URL secreta da planilha)
 .clasp.json
 appscript/.implantacao
+appscript/.publicar/
