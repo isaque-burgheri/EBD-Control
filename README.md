@@ -16,7 +16,7 @@ membros — por isso a prioridade é **nunca perder dado** e **funcionar sem sin
 | | |
 |---|---|
 | **Chamada** | Marca presença por classe e domingo, com rodapé fixo (contador + Salvar), "marcar todos" e visitantes. Nada é gravado até você salvar; o rascunho sobrevive a trocar de aba. |
-| **Faltantes** | Lista quem tem **5 faltas seguidas ou mais**, com botão de WhatsApp para chamar a pessoa. O Início mostra só um aviso curto. |
+| **Faltantes** | Lista quem tem **5 faltas seguidas ou mais**, com botão de WhatsApp para chamar a pessoa (sem telefone cadastrado aparece "+ telefone", para digitar ali mesmo). O Início mostra só um aviso curto. |
 | **Lembrete de domingo** | Aviso às **10h20** se alguma classe ainda não fez a chamada (liga/desliga em Configurações). |
 | **Pontuação e ranking** | Pontos por critério (presença, pontualidade, alimentos...), pódio do trimestre com desempate por menos faltas e **ranking em imagem** para compartilhar, com opção de esconder os nomes. |
 | **Membros e classes** | Cadastro completo, aluno especial (inclusão), marca de professor, exclusão com confirmação. |
@@ -132,10 +132,10 @@ Versões: Gradle 8.11.1, AGP 8.9.3, Kotlin 2.1.21, Compose BOM 2024.10.01, Room 
 Uma linha só, em `app/build.gradle.kts`:
 
 ```kotlin
-val versao = "3.9"
+val versao = "3.10"
 ```
 
-O `versionCode` é calculado dela (`3*100 + 9 = 309`) e precisa sempre crescer. **Não o edite à
+O `versionCode` é calculado dela (`3*100 + 10 = 310`) e precisa sempre crescer. **Não o edite à
 mão.** Suba a versão a cada APK que for distribuir, senão o Android pode recusar a atualização.
 
 ### Assinatura

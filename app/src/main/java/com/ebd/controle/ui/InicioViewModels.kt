@@ -52,6 +52,10 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
             emFalta = membrosComFaltasSeguidas(alunos, classes, chamadas, presencas)
         )
     }.stateInDefault(viewModelScope, DashboardState())
+
+    fun salvarTelefone(alunoId: Long, telefone: String) {
+        viewModelScope.launch { repo.salvarTelefone(alunoId, telefone.trim()) }
+    }
 }
 
 /* ----------------------- Aniversariantes ----------------------- */

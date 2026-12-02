@@ -86,6 +86,11 @@ class Repository(private val db: AppDatabase) {
         return if (a.id == 0L) alunoDao.inserir(a.copy(uid = a.uid ?: novoUid(), updatedAt = t, deleted = false))
         else { alunoDao.atualizar(a.copy(uid = a.uid ?: novoUid(), updatedAt = t)); a.id }
     }
+    /** Só o telefone: pega o cadastro atual do banco, para não sobrescrever o resto com dado velho. */
+    suspend fun salvarTelefone(alunoId: Long, telefone: String) {
+        val a = alunoDao.porId(alunoId) ?: return
+        if (a.telefone != telefone) salvarAluno(a.copy(telefone = telefone))
+    }
     suspend fun deletarAluno(a: Aluno) { alunoDao.atualizar(a.copy(deleted = true, updatedAt = agora())) }
 
     // ---------------- Chamadas / presenças ----------------
