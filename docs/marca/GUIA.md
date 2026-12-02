@@ -1,6 +1,6 @@
 # Marca — EBD Controle
 
-**Conceito:** um livro aberto (a Palavra) com um check em verde-limão saindo da lombada
+**Conceito:** um livro aberto (a Palavra) com um check em verde-sálvia saindo da lombada
 (a chamada feita). Uma ideia só: estudo + presença.
 
 ## Cores
@@ -20,5 +20,5 @@
 ## Uso
 - Espaço livre ao redor: no mínimo a largura do check (22 unidades de 256, ≈ 9% do lado).
 - Tamanho mínimo: 24 px de lado. Abaixo disso use só o ladrilho com o check.
-- Não aplicar gradiente, sombra, nem trocar o limão por outra cor.
-- Sobre fundo claro use o ladrilho preto inteiro (o limão some sobre branco).
+- Não aplicar gradiente, sombra, nem trocar a sálvia por outra cor.
+- Sobre fundo claro use o ladrilho preto inteiro (a sálvia some sobre branco).
