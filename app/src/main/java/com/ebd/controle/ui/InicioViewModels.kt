@@ -37,7 +37,7 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val info = calcularAniversario(a.dataNascimento!!)
                 AniversarianteUi(a.nome, nomesClasse[a.classeId] ?: "", a.dataNascimento,
-                    info.idadeQueFara, info.diaSemana, info.diasAte, quandoLabel(info.diasAte), a.telefone)
+                    info.idadeQueFara, info.diaSemana, info.diasAte, quandoLabel(info.diasAte), a.telefone, a.id)
             } catch (e: Exception) { null }
         }.filter { it.diasAte <= 30 }.sortedBy { it.diasAte }
 
@@ -61,6 +61,10 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
 /* ----------------------- Aniversariantes ----------------------- */
 class AniversariantesViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = app.repo()
+
+    fun salvarTelefone(alunoId: Long, telefone: String) {
+        viewModelScope.launch { repo.salvarTelefone(alunoId, telefone.trim()) }
+    }
     val lista: StateFlow<List<AniversarianteUi>> =
         combine(repo.alunos, repo.classes) { alunos, classes ->
             val nomes = classes.associate { it.id to it.nome }
@@ -68,7 +72,7 @@ class AniversariantesViewModel(app: Application) : AndroidViewModel(app) {
                 try {
                     val info = calcularAniversario(a.dataNascimento!!)
                     AniversarianteUi(a.nome, nomes[a.classeId] ?: "", a.dataNascimento,
-                        info.idadeQueFara, info.diaSemana, info.diasAte, quandoLabel(info.diasAte), a.telefone)
+                        info.idadeQueFara, info.diaSemana, info.diasAte, quandoLabel(info.diasAte), a.telefone, a.id)
                 } catch (e: Exception) {
                     null
                 }

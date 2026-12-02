@@ -20,7 +20,7 @@ membros — por isso a prioridade é **nunca perder dado** e **funcionar sem sin
 | **Lembrete de domingo** | Aviso às **10h20** se alguma classe ainda não fez a chamada (liga/desliga em Configurações). |
 | **Pontuação e ranking** | Pontos por critério (presença, pontualidade, alimentos...), pódio do trimestre com desempate por menos faltas e **ranking em imagem** para compartilhar, com opção de esconder os nomes. |
 | **Membros e classes** | Cadastro completo, aluno especial (inclusão), marca de professor, exclusão com confirmação. |
-| **Aniversariantes e visitantes** | Próximos 30 dias e acompanhamento de visitantes, com WhatsApp. |
+| **Aniversariantes e visitantes** | Próximos 30 dias e acompanhamento de visitantes. Os botões de WhatsApp já levam uma mensagem pronta em nome da EBD; sem telefone, "+ telefone" cadastra ali mesmo. |
 | **Relatórios** | Relatório da aula (presença e oferta) e do trimestre, com gráficos. |
 | **Contribuições dos professores** | Valor mensal por trimestre, por forma de pagamento. |
 | **Backup e nuvem** | Exporta/restaura um `.json`; cópias automáticas diárias; sincronização opcional com Google Sheets. |
@@ -132,10 +132,10 @@ Versões: Gradle 8.11.1, AGP 8.9.3, Kotlin 2.1.21, Compose BOM 2024.10.01, Room 
 Uma linha só, em `app/build.gradle.kts`:
 
 ```kotlin
-val versao = "3.10"
+val versao = "3.11"
 ```
 
-O `versionCode` é calculado dela (`3*100 + 10 = 310`) e precisa sempre crescer. **Não o edite à
+O `versionCode` é calculado dela (`3*100 + 11 = 311`) e precisa sempre crescer. **Não o edite à
 mão.** Suba a versão a cada APK que for distribuir, senão o Android pode recusar a atualização.
 
 ### Assinatura

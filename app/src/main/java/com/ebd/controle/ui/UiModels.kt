@@ -17,7 +17,7 @@ import java.time.YearMonth
 data class AniversarianteUi(
     val nome: String, val classe: String, val dataNascimento: Long,
     val idadeQueFara: Int, val diaSemana: String, val diasAte: Long, val quando: String,
-    val telefone: String = ""
+    val telefone: String = "", val alunoId: Long = 0
 )
 data class ChamadaResumoUi(
     val data: Long, val licao: Int, val presentes: Int, val total: Int, val pct: Float, val oferta: Double

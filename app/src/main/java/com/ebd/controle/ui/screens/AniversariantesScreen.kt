@@ -13,6 +13,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,6 +34,13 @@ import com.ebd.controle.ui.theme.Vermelho
 fun AniversariantesScreen() {
     val vm: AniversariantesViewModel = viewModel()
     val lista by vm.lista.collectAsStateWithLifecycle()
+    var editando by remember { mutableStateOf<AniversarianteUi?>(null) }
+
+    editando?.let { a ->
+        DialogoTelefone(a.nome, a.telefone, onSalvar = { vm.salvarTelefone(a.alunoId, it); editando = null }) {
+            editando = null
+        }
+    }
 
     if (lista.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
@@ -50,15 +60,17 @@ fun AniversariantesScreen() {
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         item { Spacer(Modifier.height(8.dp)) }
-        secao("Hoje", hoje)
-        secao("Esta semana", semana)
-        secao("Este mês", mes)
-        secao("Próximas datas", depois)
+        secao("Hoje", hoje) { editando = it }
+        secao("Esta semana", semana) { editando = it }
+        secao("Este mês", mes) { editando = it }
+        secao("Próximas datas", depois) { editando = it }
         item { Spacer(Modifier.height(32.dp)) }
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.secao(titulo: String, itens: List<AniversarianteUi>) {
+private fun androidx.compose.foundation.lazy.LazyListScope.secao(
+    titulo: String, itens: List<AniversarianteUi>, onSemTelefone: (AniversarianteUi) -> Unit
+) {
     if (itens.isEmpty()) return
     item {
         Text(
@@ -90,9 +102,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.secao(titulo: String,
                             color = if (a.diasAte == 0L) Vermelho else MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("faz ${a.idadeQueFara} anos", fontSize = 12.sp)
                     }
-                    if (a.telefone.isNotBlank()) {
+                    if (a.telefone.isBlank()) {
+                        TextButton(onClick = { onSemTelefone(a) }) { Text("+ telefone") }
+                    } else {
                         IconButton(onClick = {
-                            abrirWhatsApp(ctx, a.telefone, "Parabéns, ${a.nome.substringBefore(' ')}! Deus abençoe a sua vida. Um abraço da EBD.")
+                            abrirWhatsApp(
+                                ctx, a.telefone,
+                                "Olá, ${a.nome.substringBefore(' ')}! Aqui é da EBD (Escola Bíblica Dominical). " +
+                                    "Parabéns pelo seu aniversário! Que Deus abençoe grandemente a sua vida. " +
+                                    "Um abraço de toda a família EBD."
+                            )
                         }) { Icon(Icons.AutoMirrored.Filled.Chat, "Enviar parabéns a ${a.nome} pelo WhatsApp") }
                     }
                     }

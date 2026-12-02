@@ -81,7 +81,8 @@ fun FaltantesScreen() {
                         IconButton(onClick = {
                             abrirWhatsApp(
                                 ctx, m.telefone,
-                                "Olá, ${m.nome.substringBefore(' ')}! Sentimos a sua falta na EBD. Está tudo bem? Um abraço!"
+                                "Olá, ${m.nome.substringBefore(' ')}! Aqui é da EBD (Escola Bíblica Dominical). Sentimos a sua falta nos últimos domingos. " +
+                                    "Está tudo bem? Estamos orando por você. Um abraço!"
                             )
                         }) { Icon(Icons.AutoMirrored.Filled.Chat, "Chamar ${m.nome} pelo WhatsApp") }
                         TextButton(onClick = { editando = m }) { Text("Editar") }
@@ -96,7 +97,7 @@ fun FaltantesScreen() {
 
 /** Digitar ou corrigir o telefone sem sair da lista. Só aceita número que o WhatsApp consegue abrir. */
 @Composable
-private fun DialogoTelefone(nome: String, atual: String, onSalvar: (String) -> Unit, onFechar: () -> Unit) {
+internal fun DialogoTelefone(nome: String, atual: String, onSalvar: (String) -> Unit, onFechar: () -> Unit) {
     var tel by remember { mutableStateOf(atual) }
     val valido = linkWhatsApp(tel) != null
     AlertDialog(
