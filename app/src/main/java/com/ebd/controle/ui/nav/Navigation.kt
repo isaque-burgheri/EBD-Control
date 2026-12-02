@@ -61,6 +61,7 @@ private val titulos = mapOf(
     "contribuicoes" to "Contribuições",
     "classes" to "Classes",
     "aniversarios" to "Aniversariantes",
+    "faltantes" to "Faltantes",
     "backup" to "Backup e dados",
     "settings" to "Configurações"
 )
@@ -159,6 +160,7 @@ fun AppRoot() {
             composable("contribuicoes") { ContribuicoesScreen() }
             composable("classes") { ClassesScreen() }
             composable("aniversarios") { AniversariantesScreen() }
+            composable("faltantes") { FaltantesScreen() }
             composable("backup") { BackupScreen() }
             composable("settings") { SettingsScreen(nav) }
         }
