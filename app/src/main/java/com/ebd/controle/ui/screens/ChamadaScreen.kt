@@ -193,6 +193,9 @@ fun ChamadaScreen() {
             return@LaunchedEffect
         }
         scope.launch { snackbar.showSnackbar(if (r.eraEdicao) "Chamada atualizada!" else "Chamada salva!") }
+        // Saiu da tela durante o salvamento e voltou em outra classe ou data: o rascunho
+        // atual não é o que foi salvo e não pode ser limpo por esse resultado.
+        if (r.classeId != classeId || r.data != data) return@LaunchedEffect
         festa++ // só visual: toca o efeito, não mexe nos dados
         visitantesNovos.clear()
         visNome = ""; visTel = ""

@@ -214,9 +214,9 @@ interface VisitanteDao {
     @Query("SELECT COUNT(*) FROM visitantes WHERE convertido = 0 AND IFNULL(deleted,0)=0")
     suspend fun contarPendentes(): Int
 
-    /** Visitantes de uma classe num dia (a data é a mesma gravada na chamada). */
-    @Query("SELECT COUNT(*) FROM visitantes WHERE classeId = :classeId AND data = :data AND IFNULL(deleted,0)=0")
-    suspend fun contarDoDia(classeId: Long, data: Long): Int
+    /** Visitantes de uma classe num dia, pela mesma faixa que a chamada usa para achar o dia. */
+    @Query("SELECT COUNT(*) FROM visitantes WHERE classeId = :classeId AND data >= :ini AND data < :fim AND IFNULL(deleted,0)=0")
+    suspend fun contarDoDia(classeId: Long, ini: Long, fim: Long): Int
 
     @Query("SELECT * FROM visitantes") suspend fun todosIncl(): List<Visitante>
     @Query("SELECT * FROM visitantes WHERE uid = :uid LIMIT 1") suspend fun porUid(uid: String): Visitante?

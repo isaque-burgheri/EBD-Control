@@ -88,21 +88,32 @@ class Repository(private val db: AppDatabase) {
         chamada: Chamada, presencas: List<Presenca>, visitantes: List<Visitante>
     ): Long = db.withTransaction {
         val classeUid = classeDao.porId(chamada.classeId)?.uid ?: ""
+        // Homônimos no MESMO salvamento ganham sufixo (#2, #3...) na ordem da lista, que é
+        // estável se o mesmo salvamento se repetir. Homônimos em salvamentos diferentes, no
+        // mesmo dia e classe, são tratados como a mesma pessoa.
+        val vistos = HashMap<String, Int>()
         visitantes.forEach { v ->
-            // uid determinístico (classe + dia + nome): salvar de novo, ou o mesmo visitante
-            // lançado em outro celular, atualiza a mesma linha em vez de duplicar.
-            val uid = "visitante:$classeUid:${v.data}:${v.nome.trim().lowercase()}"
+            val base = "visitante:$classeUid:${v.data}:${v.nome.trim().lowercase()}"
+            val n = (vistos[base] ?: 0) + 1
+            vistos[base] = n
+            val uid = if (n == 1) base else "$base#$n"
+            // uid determinístico: salvar de novo, ou o mesmo visitante lançado em outro
+            // celular, atualiza a mesma linha em vez de duplicar.
             val existente = visitanteDao.porUid(uid)
             when {
                 existente == null -> salvarVisitante(v.copy(uid = uid))
                 existente.deleted == true ->
                     salvarVisitante(existente.copy(nome = v.nome, telefone = v.telefone, deleted = false))
+                existente.telefone.isBlank() && v.telefone.isNotBlank() ->
+                    salvarVisitante(existente.copy(telefone = v.telefone))
             }
         }
         // O contador da chamada vem das linhas: somar "o que já havia + os novos" repetia a
-        // conta toda vez que o mesmo salvamento se repetia.
-        val doDia = visitanteDao.contarDoDia(chamada.classeId, chamada.data)
-        salvarChamada(chamada.copy(visitantes = doDia), presencas)
+        // conta toda vez que o mesmo salvamento se repetia. Chamada antiga, com contador mas
+        // sem linhas, mantém o contador: não há como recontar.
+        val (ini, fim) = chamada.data.intervaloDoDiaUtc()
+        val doDia = visitanteDao.contarDoDia(chamada.classeId, ini, fim)
+        salvarChamada(chamada.copy(visitantes = if (doDia == 0) chamada.visitantes else doDia), presencas)
     }
 
     suspend fun salvarChamada(chamada: Chamada, presencas: List<Presenca>): Long = db.withTransaction {

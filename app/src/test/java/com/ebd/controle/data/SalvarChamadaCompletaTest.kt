@@ -114,6 +114,44 @@ class SalvarChamadaCompletaTest : BaseBancoTest() {
         assertEquals(false, k.c.db.visitanteDao().todosIncl().single().deleted)
     }
 
+    @Test
+    fun doisHomonimosNoMesmoSalvamentoSaoDuasPessoasEContinuamAssimAoSalvarDeNovo() = runBlocking {
+        val k = cenario()
+        val visitas = listOf(k.visita("Maria"), k.visita("Maria", "111"))
+        k.salvar(k.presencas(), visitas)
+        k.salvar(k.presencas(), visitas)
+
+        assertEquals(2, k.c.db.visitanteDao().todosIncl().size)
+        assertEquals(2, k.c.db.chamadaDao().todosIncl().single().visitantes)
+    }
+
+    @Test
+    fun visitanteComHoraDiferenteNoMesmoDiaEntraNaContagem() = runBlocking {
+        val k = cenario()
+        k.c.repo.salvarVisitante(Visitante(nome = "Da tela de visitantes", data = k.domingo + 3_600_000L, classeId = k.classe))
+        k.salvar(k.presencas(), listOf(k.visita("Da chamada")))
+
+        assertEquals(2, k.c.db.chamadaDao().todosIncl().single().visitantes)
+    }
+
+    @Test
+    fun chamadaAntigaComContadorESemLinhasNaoEhZerada() = runBlocking {
+        val k = cenario()
+        k.c.repo.salvarChamadaCompleta(Chamada(classeId = k.classe, data = k.domingo, visitantes = 3), k.presencas(), emptyList())
+        k.c.repo.salvarChamadaCompleta(Chamada(classeId = k.classe, data = k.domingo, visitantes = 3, licao = 9), k.presencas(), emptyList())
+
+        assertEquals(3, k.c.db.chamadaDao().todosIncl().single().visitantes)
+    }
+
+    @Test
+    fun telefoneQueFaltavaEhCompletadoAoLancarDeNovo() = runBlocking {
+        val k = cenario()
+        k.salvar(k.presencas(), listOf(k.visita("Visita 1")))
+        k.salvar(k.presencas(), listOf(k.visita("Visita 1", "999")))
+
+        assertEquals("999", k.c.db.visitanteDao().todosIncl().single().telefone)
+    }
+
     // ---- "grave só as diferenças" (CLAUDE.md) ----
 
     private fun pausa() = Thread.sleep(5) // garante um carimbo de tempo diferente
