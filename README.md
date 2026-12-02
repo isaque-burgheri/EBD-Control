@@ -132,10 +132,10 @@ Versões: Gradle 8.11.1, AGP 8.9.3, Kotlin 2.1.21, Compose BOM 2024.10.01, Room 
 Uma linha só, em `app/build.gradle.kts`:
 
 ```kotlin
-val versao = "3.9"
+val versao = "3.10"
 ```
 
-O `versionCode` é calculado dela (`3*100 + 9 = 309`) e precisa sempre crescer. **Não o edite à
+O `versionCode` é calculado dela (`3*100 + 10 = 310`) e precisa sempre crescer. **Não o edite à
 mão.** Suba a versão a cada APK que for distribuir, senão o Android pode recusar a atualização.
 
 ### Assinatura

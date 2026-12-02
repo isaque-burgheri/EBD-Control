@@ -5,7 +5,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
+import com.ebd.controle.data.MembroEmFalta
+import com.ebd.controle.data.linkWhatsApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +38,13 @@ fun FaltantesScreen() {
     val vm: DashboardViewModel = viewModel()
     val s by vm.state.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
+    var editando by remember { mutableStateOf<MembroEmFalta?>(null) }
+
+    editando?.let { m ->
+        DialogoTelefone(m.nome, m.telefone, onSalvar = { vm.salvarTelefone(m.alunoId, it); editando = null }) {
+            editando = null
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -58,13 +75,16 @@ fun FaltantesScreen() {
                         )
                     }
                     Text("${m.faltas} faltas", style = MaterialTheme.typography.labelLarge)
-                    if (m.telefone.isNotBlank()) {
+                    if (m.telefone.isBlank()) {
+                        TextButton(onClick = { editando = m }) { Text("+ telefone") }
+                    } else {
                         IconButton(onClick = {
                             abrirWhatsApp(
                                 ctx, m.telefone,
                                 "Olá, ${m.nome.substringBefore(' ')}! Sentimos a sua falta na EBD. Está tudo bem? Um abraço!"
                             )
                         }) { Icon(Icons.AutoMirrored.Filled.Chat, "Chamar ${m.nome} pelo WhatsApp") }
+                        TextButton(onClick = { editando = m }) { Text("Editar") }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -72,4 +92,31 @@ fun FaltantesScreen() {
             }
         }
     }
+}
+
+/** Digitar ou corrigir o telefone sem sair da lista. Só aceita número que o WhatsApp consegue abrir. */
+@Composable
+private fun DialogoTelefone(nome: String, atual: String, onSalvar: (String) -> Unit, onFechar: () -> Unit) {
+    var tel by remember { mutableStateOf(atual) }
+    val valido = linkWhatsApp(tel) != null
+    AlertDialog(
+        onDismissRequest = onFechar,
+        title = { Text("Telefone de ${nome.substringBefore(' ')}") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = tel, onValueChange = { tel = it }, singleLine = true,
+                    label = { Text("DDD + número") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    isError = tel.isNotBlank() && !valido
+                )
+                if (tel.isNotBlank() && !valido) {
+                    Text("Use o DDD e o número, ex.: (11) 91234-5678.", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSalvar(tel) }, enabled = valido) { Text("Salvar") } },
+        dismissButton = { TextButton(onClick = onFechar) { Text("Cancelar") } }
+    )
 }
