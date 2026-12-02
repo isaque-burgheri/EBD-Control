@@ -22,6 +22,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -91,13 +95,17 @@ fun SettingsScreen(nav: NavController) {
             // ViewModel, colar uma URL de ~90 caracteres enfileirava ~90 gravações em
             // disco, uma por tecla.
             var urlEditada by remember(syncUrl) { mutableStateOf(syncUrl) }
+            // A URL é um segredo: só aparece inteira enquanto se edita (ombro alheio, captura de tela).
+            var urlEmEdicao by remember { mutableStateOf(false) }
             OutlinedTextField(
                 value = urlEditada,
+                visualTransformation = if (urlEmEdicao) VisualTransformation.None else MascaraDaUrl,
                 onValueChange = { urlEditada = it },
                 label = { Text("URL do Google Apps Script") },
                 modifier = Modifier
                     .fillMaxWidth()
                     .onFocusChanged { foco ->
+                        urlEmEdicao = foco.isFocused
                         if (!foco.isFocused && urlEditada.trim() != syncUrl) {
                             settingsVm.setSyncUrl(urlEditada)
                         }
@@ -338,4 +346,13 @@ fun SettingsItem(title: String, subtitle: String, onClick: () -> Unit) {
         }
         Icon(Icons.Filled.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** Troca o miolo da URL do script por pontos, sem mudar o tamanho do texto. */
+private val MascaraDaUrl = VisualTransformation { texto ->
+    val t = texto.text
+    val ini = t.indexOf("/s/").let { if (it < 0) -1 else it + 3 }
+    val fim = t.indexOf("/exec")
+    val mascarado = if (ini in 0 until fim) t.substring(0, ini) + "•".repeat(fim - ini) + t.substring(fim) else t
+    TransformedText(AnnotatedString(mascarado), OffsetMapping.Identity)
 }

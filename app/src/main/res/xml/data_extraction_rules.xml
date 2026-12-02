@@ -3,6 +3,8 @@
     <!-- Nuvem: sem as cópias automáticas (dado pessoal e tamanho). -->
     <cloud-backup>
         <exclude domain="file" path="backups/" />
+        <!-- A URL da planilha é um segredo (quem a tem lê e grava tudo): fica fora da nuvem. -->
+        <exclude domain="sharedpref" path="settings.xml" />
     </cloud-backup>
     <!-- Troca de aparelho por cabo ou Wi-Fi: as cópias vão junto, são o que se quer levar. -->
     <device-transfer />
