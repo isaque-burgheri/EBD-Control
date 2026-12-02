@@ -19,3 +19,7 @@ build.log
 keystore.properties
 *.jks
 *.keystore
+
+# Publicação do script (IDs ligados à URL secreta da planilha)
+.clasp.json
+appscript/.implantacao
