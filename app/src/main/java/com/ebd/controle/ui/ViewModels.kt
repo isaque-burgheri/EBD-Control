@@ -197,13 +197,13 @@ class ChamadaViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun salvar(
         chamada: Chamada, presencas: List<Presenca>, visitantes: List<Visitante>, eraEdicao: Boolean,
-        alunosAlterados: Set<Long>, camposEditados: Boolean
+        alunosAlterados: Set<Long>, licaoEditada: Boolean, ofertaEditada: Boolean
     ) {
         if (_salvando.value) return
         _salvando.value = true
         viewModelScope.launch {
             val erro = try {
-                repo.salvarChamadaCompleta(chamada, presencas, visitantes, alunosAlterados, camposEditados)
+                repo.salvarChamadaCompleta(chamada, presencas, visitantes, alunosAlterados, licaoEditada, ofertaEditada)
                 null
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -562,7 +562,8 @@ class PontuacaoViewModel(
         if (preservarRascunho) {
             // Três versões: a base (banco quando o rascunho começou), o rascunho e o banco de
             // agora. O que a pessoa não tocou acompanha o banco; o que tocou fica. Sem base
-            // guardada, tudo o que está no rascunho conta como dela.
+            // guardada, as células MARCADAS no rascunho contam como dela; uma desmarcada que o
+            // banco tem volta a aparecer (só acontece com rascunho de antes de existir a base).
             val base = (estado.get<String>(CHAVE_BASE) ?: "").desserializarMarcacoes()
             estado[CHAVE_RASCUNHO] = mesclarRascunho(base, rascunho.value.desserializarMarcacoes(), salvas).serializar()
         } else {

@@ -86,7 +86,7 @@ class Repository(private val db: AppDatabase) {
      */
     suspend fun salvarChamadaCompleta(
         chamada: Chamada, presencas: List<Presenca>, visitantes: List<Visitante>,
-        alunosAlterados: Set<Long>? = null, camposEditados: Boolean = true
+        alunosAlterados: Set<Long>? = null, licaoEditada: Boolean = true, ofertaEditada: Boolean = true
     ): Long = db.withTransaction {
         val classeUid = classeDao.porId(chamada.classeId)?.uid ?: ""
         // Homônimos no MESMO salvamento ganham sufixo (#2, #3...) na ordem da lista, que é
@@ -116,28 +116,31 @@ class Repository(private val db: AppDatabase) {
         val doDia = visitanteDao.contarDoDia(chamada.classeId, ini, fim)
         salvarChamada(
             chamada.copy(visitantes = if (doDia == 0) chamada.visitantes else doDia),
-            presencas, alunosAlterados, camposEditados
+            presencas, alunosAlterados, licaoEditada, ofertaEditada
         )
     }
 
     /**
-     * [alunosAlterados] e [camposEditados] existem porque a tela guarda uma FOTO do banco de
-     * quando abriu. Se outro celular mexeu na mesma chamada nesse intervalo, gravar a foto por
-     * cima apagaria o trabalho dele. Então, numa chamada que já existe:
+     * [alunosAlterados], [licaoEditada] e [ofertaEditada] existem porque a tela guarda uma FOTO
+     * do banco de quando abriu. Se outro celular mexeu na mesma chamada nesse intervalo, gravar
+     * a foto por cima apagaria o trabalho dele. Então, numa chamada que já existe:
      *  - presença de quem a pessoa NÃO tocou não é gravada (vale o que está no banco agora);
-     *  - lição e oferta só mudam se a pessoa as editou.
+     *  - lição e oferta, cada uma por si, só mudam se a pessoa editou aquele campo.
      * `null` / `true` mantêm o comportamento antigo: grava tudo o que for diferente.
      */
     suspend fun salvarChamada(
         chamada: Chamada, presencas: List<Presenca>,
-        alunosAlterados: Set<Long>? = null, camposEditados: Boolean = true
+        alunosAlterados: Set<Long>? = null, licaoEditada: Boolean = true, ofertaEditada: Boolean = true
     ): Long = db.withTransaction {
         val t = agora()
         val (ini, fim) = chamada.data.intervaloDoDiaUtc()
         val existente = chamadaDao.buscarNoDia(chamada.classeId, ini, fim)
         val chamadaUid = existente?.uid ?: chamada.uid ?: novoUid()
-        val chamada = if (existente != null && !camposEditados) {
-            chamada.copy(licao = existente.licao, oferta = existente.oferta)
+        val chamada = if (existente != null) {
+            chamada.copy(
+                licao = if (licaoEditada) chamada.licao else existente.licao,
+                oferta = if (ofertaEditada) chamada.oferta else existente.oferta
+            )
         } else chamada
         val cid: Long = if (existente == null) {
             chamadaDao.inserir(chamada.copy(uid = chamadaUid, updatedAt = t, deleted = false))

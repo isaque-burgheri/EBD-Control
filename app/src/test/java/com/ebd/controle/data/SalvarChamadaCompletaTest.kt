@@ -214,11 +214,13 @@ class SalvarChamadaCompletaTest : BaseBancoTest() {
     // ---- dois celulares: a tela guarda uma foto de quando abriu ----
 
     private fun Cenario.salvarComo(
-        alterados: Set<Long>?, camposEditados: Boolean, presencas: List<Presenca>, licao: Int = 0, oferta: Double = 0.0
+        alterados: Set<Long>?, licaoEditada: Boolean, ofertaEditada: Boolean = licaoEditada,
+        presencas: List<Presenca>, licao: Int = 0, oferta: Double = 0.0
     ) = runBlocking {
         c.repo.salvarChamadaCompleta(
             Chamada(classeId = classe, data = domingo, licao = licao, oferta = oferta),
-            presencas, emptyList(), alunosAlterados = alterados, camposEditados = camposEditados)
+            presencas, emptyList(), alunosAlterados = alterados,
+            licaoEditada = licaoEditada, ofertaEditada = ofertaEditada)
     }
 
     private fun Cenario.presente(aluno: Long) = runBlocking {
@@ -232,7 +234,7 @@ class SalvarChamadaCompletaTest : BaseBancoTest() {
         // Outro celular marca a Pessoa 2 como presente (chegou pela sincronização)...
         k.salvar(k.presencas(p1 = false, p2 = true))
         // ...e esta tela, aberta antes disso, só tocou na Pessoa 1, mas ainda "vê" a 2 ausente.
-        k.salvarComo(alterados = setOf(k.a1), camposEditados = false, presencas = k.presencas(p1 = true, p2 = false))
+        k.salvarComo(alterados = setOf(k.a1), licaoEditada = false, presencas = k.presencas(p1 = true, p2 = false))
 
         assertEquals(true, k.presente(k.a1))
         assertEquals("a marcação do outro celular foi apagada", true, k.presente(k.a2))
@@ -243,7 +245,7 @@ class SalvarChamadaCompletaTest : BaseBancoTest() {
         val k = cenario()
         k.salvar(k.presencas(), licao = 3, oferta = 5.0)
         k.salvar(k.presencas(), licao = 4, oferta = 20.0)            // outro celular
-        k.salvarComo(alterados = setOf(k.a1), camposEditados = false,
+        k.salvarComo(alterados = setOf(k.a1), licaoEditada = false,
             presencas = k.presencas(p1 = true), licao = 3, oferta = 5.0) // foto antiga da tela
 
         val chamada = k.c.db.chamadaDao().todosIncl().single()
@@ -255,7 +257,7 @@ class SalvarChamadaCompletaTest : BaseBancoTest() {
     fun licaoEOfertaQueAPessoaEditouValem() = runBlocking {
         val k = cenario()
         k.salvar(k.presencas(), licao = 3, oferta = 5.0)
-        k.salvarComo(alterados = emptySet(), camposEditados = true, presencas = k.presencas(), licao = 9, oferta = 1.5)
+        k.salvarComo(alterados = emptySet(), licaoEditada = true, presencas = k.presencas(), licao = 9, oferta = 1.5)
 
         val chamada = k.c.db.chamadaDao().todosIncl().single()
         assertEquals(9, chamada.licao)
@@ -266,7 +268,7 @@ class SalvarChamadaCompletaTest : BaseBancoTest() {
     fun alunoQueAindaNaoTemPresencaEhCriadoMesmoSemTerSidoTocado() = runBlocking {
         val k = cenario()
         k.salvar(listOf(Presenca(chamadaId = 0, alunoId = k.a1, presente = true)))   // só a Pessoa 1 tem linha
-        k.salvarComo(alterados = emptySet(), camposEditados = false, presencas = k.presencas())
+        k.salvarComo(alterados = emptySet(), licaoEditada = false, presencas = k.presencas())
 
         assertEquals(2, k.c.db.presencaDao().todosIncl().size)
         assertEquals(true, k.presente(k.a1))     // a que já existia não foi mexida
@@ -276,7 +278,34 @@ class SalvarChamadaCompletaTest : BaseBancoTest() {
     fun aMarcacaoTocadaPelaPessoaVence() = runBlocking {
         val k = cenario()
         k.salvar(k.presencas(p1 = true))
-        k.salvarComo(alterados = setOf(k.a1), camposEditados = false, presencas = k.presencas(p1 = false))
+        k.salvarComo(alterados = setOf(k.a1), licaoEditada = false, presencas = k.presencas(p1 = false))
         assertEquals(false, k.presente(k.a1))
+    }
+
+    @Test
+    fun editarSoALicaoNaoApagaAOfertaQueOutroCelularLancou() = runBlocking {
+        val k = cenario()
+        k.salvar(k.presencas(), licao = 3, oferta = 0.0)
+        k.salvar(k.presencas(), licao = 3, oferta = 25.0)             // outro celular lançou a oferta
+        // Esta tela, com a foto antiga (oferta em branco), só editou a lição.
+        k.salvarComo(alterados = emptySet(), licaoEditada = true, ofertaEditada = false,
+            presencas = k.presencas(), licao = 8, oferta = 0.0)
+
+        val chamada = k.c.db.chamadaDao().todosIncl().single()
+        assertEquals(8, chamada.licao)
+        assertEquals(25.0, chamada.oferta, 0.001)
+    }
+
+    @Test
+    fun editarSoAOfertaNaoApagaALicaoQueOutroCelularMudou() = runBlocking {
+        val k = cenario()
+        k.salvar(k.presencas(), licao = 3, oferta = 5.0)
+        k.salvar(k.presencas(), licao = 6, oferta = 5.0)              // outro celular mudou a lição
+        k.salvarComo(alterados = emptySet(), licaoEditada = false, ofertaEditada = true,
+            presencas = k.presencas(), licao = 3, oferta = 12.0)
+
+        val chamada = k.c.db.chamadaDao().todosIncl().single()
+        assertEquals(6, chamada.licao)
+        assertEquals(12.0, chamada.oferta, 0.001)
     }
 }

@@ -115,7 +115,9 @@ fun ChamadaScreen() {
     var oferta by rememberSaveable { mutableStateOf("") }
     // Lição e oferta só viram "rascunho" depois que a pessoa mexe nelas; o que vem de uma
     // chamada já gravada não conta, e não pode sobrescrever o que ela digitou.
-    var camposEditados by rememberSaveable { mutableStateOf(false) }
+    var licaoEditada by rememberSaveable { mutableStateOf(false) }
+    var ofertaEditada by rememberSaveable { mutableStateOf(false) }
+    val camposEditados = licaoEditada || ofertaEditada
     val salvando by vm.salvando.collectAsStateWithLifecycle()
     val resultado by vm.resultado.collectAsStateWithLifecycle()
     var trocaPedida by remember { mutableStateOf<TrocaDeChamada?>(null) }
@@ -153,7 +155,7 @@ fun ChamadaScreen() {
             tocados.clear()
             visitantesNovos.clear()
             visNome = ""; visTel = ""
-            licao = ""; oferta = ""; camposEditados = false
+            licao = ""; oferta = ""; licaoEditada = false; ofertaEditada = false
             contextoCarregado = contextoAtual
         }
         classeId?.let { vm.carregar(it, data) }
@@ -171,10 +173,10 @@ fun ChamadaScreen() {
 
     // Pré-preenche lição e oferta a partir da chamada carregada
     LaunchedEffect(chamadaExistente) {
-        if (camposEditados) return@LaunchedEffect   // o que a pessoa digitou não é sobrescrito
+        // O que a pessoa digitou, campo a campo, não é sobrescrito.
         val ch = chamadaExistente
-        licao = if (ch != null && ch.licao > 0) ch.licao.toString() else ""
-        oferta = if (ch != null && ch.oferta > 0.0) ofertaParaTexto(ch.oferta) else ""
+        if (!licaoEditada) licao = if (ch != null && ch.licao > 0) ch.licao.toString() else ""
+        if (!ofertaEditada) oferta = if (ch != null && ch.oferta > 0.0) ofertaParaTexto(ch.oferta) else ""
     }
 
     // O desfecho do salvamento chega pelo ViewModel, então vale mesmo que a tela tenha sido
@@ -199,7 +201,7 @@ fun ChamadaScreen() {
         festa++ // só visual: toca o efeito, não mexe nos dados
         visitantesNovos.clear()
         visNome = ""; visTel = ""
-        camposEditados = false
+        licaoEditada = false; ofertaEditada = false
         // Salvo, o banco volta a ser a verdade: solta a precedência dos toques para o
         // recarregamento abaixo valer.
         tocados.clear()
@@ -245,10 +247,10 @@ fun ChamadaScreen() {
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(licao, { licao = it; camposEditados = true }, label = { Text("Lição") },
+                    OutlinedTextField(licao, { licao = it; licaoEditada = true }, label = { Text("Lição") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(oferta, { oferta = it; camposEditados = true }, label = { Text("Oferta (R$)") },
+                    OutlinedTextField(oferta, { oferta = it; ofertaEditada = true }, label = { Text("Oferta (R$)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true, modifier = Modifier.weight(1f))
                 }
@@ -359,7 +361,7 @@ fun ChamadaScreen() {
                         }
                         vm.salvar(
                             chamada, presencas, visitantes, eraEdicao = editando,
-                            alunosAlterados = tocados.toSet(), camposEditados = camposEditados
+                            alunosAlterados = tocados.toSet(), licaoEditada = licaoEditada, ofertaEditada = ofertaEditada
                         )
                     },
                     modifier = Modifier.fillMaxWidth().height(56.dp),
