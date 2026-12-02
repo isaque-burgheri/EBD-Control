@@ -9,37 +9,167 @@ class SalvarChamadaCompletaTest : BaseBancoTest() {
 
     private val domingo = LocalDate.of(2026, 11, 29).toMillis()
 
-    @Test
-    fun gravaChamadaPresencasEVisitantesDeUmaVez() = runBlocking {
+    private class Cenario(val c: Celular, val classe: Long, val a1: Long, val a2: Long) {
+        val domingo: Long = LocalDate.of(2026, 11, 29).toMillis()
+    }
+
+    private fun cenario(): Cenario = runBlocking {
         val c = Celular()
         val classe = c.repo.salvarClasse(Classe(nome = "Classe Teste"))
-        val a1 = c.repo.salvarAluno(Aluno(classeId = classe, nome = "Pessoa 1"))
-        val a2 = c.repo.salvarAluno(Aluno(classeId = classe, nome = "Pessoa 2"))
+        Cenario(c, classe,
+            c.repo.salvarAluno(Aluno(classeId = classe, nome = "Pessoa 1")),
+            c.repo.salvarAluno(Aluno(classeId = classe, nome = "Pessoa 2")))
+    }
 
-        c.repo.salvarChamadaCompleta(
-            Chamada(classeId = classe, data = domingo, licao = 4, oferta = 10.0, visitantes = 2),
-            listOf(Presenca(chamadaId = 0, alunoId = a1, presente = true), Presenca(chamadaId = 0, alunoId = a2)),
-            listOf(Visitante(nome = "Visita 1", data = domingo, classeId = classe),
-                Visitante(nome = "Visita 2", telefone = "000", data = domingo, classeId = classe))
-        )
+    private fun Cenario.salvar(
+        presencas: List<Presenca>, visitantes: List<Visitante> = emptyList(),
+        licao: Int = 0, oferta: Double = 0.0
+    ) = runBlocking {
+        c.repo.salvarChamadaCompleta(Chamada(classeId = classe, data = domingo, licao = licao, oferta = oferta), presencas, visitantes)
+    }
 
-        assertEquals(1, c.db.chamadaDao().todosIncl().size)
-        assertEquals(2, c.db.presencaDao().todosIncl().size)
-        assertEquals(1, c.db.presencaDao().todosIncl().count { it.presente })
-        assertEquals(setOf("Visita 1", "Visita 2"), c.db.visitanteDao().todosIncl().map { it.nome }.toSet())
+    private fun Cenario.visita(nome: String, telefone: String = "") =
+        Visitante(nome = nome, telefone = telefone, data = domingo, classeId = classe)
+
+    private fun Cenario.presencas(p1: Boolean = false, p2: Boolean = false) = listOf(
+        Presenca(chamadaId = 0, alunoId = a1, presente = p1),
+        Presenca(chamadaId = 0, alunoId = a2, presente = p2))
+
+    @Test
+    fun gravaChamadaPresencasEVisitantesDeUmaVez() = runBlocking {
+        val k = cenario()
+        k.salvar(k.presencas(p1 = true), listOf(k.visita("Visita 1"), k.visita("Visita 2", "000")), licao = 4, oferta = 10.0)
+
+        assertEquals(1, k.c.db.chamadaDao().todosIncl().size)
+        assertEquals(2, k.c.db.presencaDao().todosIncl().size)
+        assertEquals(1, k.c.db.presencaDao().todosIncl().count { it.presente })
+        assertEquals(setOf("Visita 1", "Visita 2"), k.c.db.visitanteDao().todosIncl().map { it.nome }.toSet())
+        assertEquals(2, k.c.db.chamadaDao().todosIncl().single().visitantes)
     }
 
     @Test
     fun salvarDeNovoNoMesmoDiaAtualizaEmVezDeDuplicar() = runBlocking {
-        val c = Celular()
-        val classe = c.repo.salvarClasse(Classe(nome = "Classe Teste"))
-        val a1 = c.repo.salvarAluno(Aluno(classeId = classe, nome = "Pessoa 1"))
-        val chamada = Chamada(classeId = classe, data = domingo)
+        val k = cenario()
+        k.salvar(k.presencas(p1 = false))
+        k.salvar(k.presencas(p1 = true))
 
-        c.repo.salvarChamadaCompleta(chamada, listOf(Presenca(chamadaId = 0, alunoId = a1, presente = false)), emptyList())
-        c.repo.salvarChamadaCompleta(chamada, listOf(Presenca(chamadaId = 0, alunoId = a1, presente = true)), emptyList())
+        assertEquals(1, k.c.db.chamadaDao().todosIncl().size)
+        assertEquals(2, k.c.db.presencaDao().todosIncl().size)
+        assertEquals(true, k.c.db.presencaDao().todosIncl().first { it.alunoId == k.a1 }.presente)
+    }
 
-        assertEquals(1, c.db.chamadaDao().todosIncl().size)
-        assertEquals(true, c.db.presencaDao().todosIncl().single().presente)
+    // ---- visitantes: salvar de novo (toque duplo, rotação no meio do salvar) não duplica ----
+
+    @Test
+    fun salvarOsMesmosVisitantesDuasVezesNaoDuplica() = runBlocking {
+        val k = cenario()
+        val visitas = listOf(k.visita("Visita 1"), k.visita("Visita 2"))
+        k.salvar(k.presencas(), visitas)
+        k.salvar(k.presencas(), visitas)
+
+        assertEquals(2, k.c.db.visitanteDao().todosIncl().size)
+        assertEquals(2, k.c.db.chamadaDao().todosIncl().single().visitantes)
+    }
+
+    @Test
+    fun visitanteNovoSomaSemRepetirOsAnteriores() = runBlocking {
+        val k = cenario()
+        k.salvar(k.presencas(), listOf(k.visita("Visita 1")))
+        k.salvar(k.presencas(), listOf(k.visita("Visita 2")))
+
+        assertEquals(2, k.c.db.visitanteDao().todosIncl().size)
+        assertEquals(2, k.c.db.chamadaDao().todosIncl().single().visitantes)
+    }
+
+    @Test
+    fun visitanteIgualEmOutroCelularConvergeEmUmaLinha() = runBlocking {
+        val a = cenario()
+        a.salvar(a.presencas(), listOf(a.visita("Visita 1")))
+
+        // O outro celular já recebeu a classe e a chamada pela sincronização...
+        val b = Celular()
+        b.repo.aplicarSync(a.c.repo.montarPayloadSync())
+        val classeB = b.db.classeDao().todosIncl().single()
+        val alunoB = b.db.alunoDao().todosIncl().first()
+        // ...e, offline, lança a mesma visita, digitada de outro jeito.
+        b.repo.salvarChamadaCompleta(
+            Chamada(classeId = classeB.id, data = a.domingo, licao = 0),
+            listOf(Presenca(chamadaId = 0, alunoId = alunoB.id)),
+            listOf(Visitante(nome = "visita 1 ", data = a.domingo, classeId = classeB.id))
+        )
+        a.c.repo.aplicarSync(b.repo.montarPayloadSync())
+
+        assertEquals(1, a.c.db.visitanteDao().todosIncl().size)
+        assertEquals(1, b.db.visitanteDao().todosIncl().size)
+    }
+
+    @Test
+    fun visitanteExcluidoVoltaSeForLancadoDeNovo() = runBlocking {
+        val k = cenario()
+        k.salvar(k.presencas(), listOf(k.visita("Visita 1")))
+        k.c.repo.deletarVisitante(k.c.db.visitanteDao().todosIncl().single())
+        k.salvar(k.presencas(), listOf(k.visita("Visita 1")))
+
+        assertEquals(1, k.c.db.visitanteDao().todosIncl().size)
+        assertEquals(false, k.c.db.visitanteDao().todosIncl().single().deleted)
+    }
+
+    // ---- "grave só as diferenças" (CLAUDE.md) ----
+
+    private fun pausa() = Thread.sleep(5) // garante um carimbo de tempo diferente
+
+    @Test
+    fun salvarSemMudarNadaNaoMexeNoCarimboDeNinguem() = runBlocking {
+        val k = cenario()
+        k.salvar(k.presencas(p1 = true), licao = 3, oferta = 5.0)
+        val chamadaAntes = k.c.db.chamadaDao().todosIncl().single().updatedAt
+        val presencasAntes = k.c.db.presencaDao().todosIncl().associate { it.alunoId to it.updatedAt }
+        pausa()
+        k.salvar(k.presencas(p1 = true), licao = 3, oferta = 5.0)
+
+        assertEquals(chamadaAntes, k.c.db.chamadaDao().todosIncl().single().updatedAt)
+        assertEquals(presencasAntes, k.c.db.presencaDao().todosIncl().associate { it.alunoId to it.updatedAt })
+    }
+
+    @Test
+    fun mudarUmaPresencaMexeSoNela() = runBlocking {
+        val k = cenario()
+        k.salvar(k.presencas(p1 = false, p2 = false))
+        val antes = k.c.db.presencaDao().todosIncl().associate { it.alunoId to it.updatedAt }
+        pausa()
+        k.salvar(k.presencas(p1 = true, p2 = false))
+        val depois = k.c.db.presencaDao().todosIncl().associate { it.alunoId to it.updatedAt }
+
+        assert(depois.getValue(k.a1)!! > antes.getValue(k.a1)!!) { "a presença mudada deveria ter carimbo novo" }
+        assertEquals(antes.getValue(k.a2), depois.getValue(k.a2))
+    }
+
+    @Test
+    fun mudarALicaoAtualizaAChamadaEMantemAsPresencas() = runBlocking {
+        val k = cenario()
+        k.salvar(k.presencas(p1 = true), licao = 3)
+        val presencasAntes = k.c.db.presencaDao().todosIncl().associate { it.alunoId to it.updatedAt }
+        val chamadaAntes = k.c.db.chamadaDao().todosIncl().single().updatedAt!!
+        pausa()
+        k.salvar(k.presencas(p1 = true), licao = 4)
+
+        val chamada = k.c.db.chamadaDao().todosIncl().single()
+        assertEquals(4, chamada.licao)
+        assert(chamada.updatedAt!! > chamadaAntes)
+        assertEquals(presencasAntes, k.c.db.presencaDao().todosIncl().associate { it.alunoId to it.updatedAt })
+    }
+
+    @Test
+    fun salvarDeNovoDepoisDeExcluirDeixaUmaChamadaAtivaComTodasAsPresencas() = runBlocking {
+        val k = cenario()
+        k.salvar(k.presencas(p1 = true))
+        k.c.repo.deletarChamada(k.c.db.chamadaDao().todosIncl().single())
+        k.salvar(k.presencas(p1 = true))
+
+        val ativas = k.c.db.chamadaDao().todosIncl().filter { it.deleted != true }
+        assertEquals(1, ativas.size)
+        val doDia = k.c.db.presencaDao().todosIncl().filter { it.chamadaId == ativas.single().id }
+        assertEquals(2, doDia.size)
+        assertEquals(true, doDia.all { it.deleted != true })
     }
 }

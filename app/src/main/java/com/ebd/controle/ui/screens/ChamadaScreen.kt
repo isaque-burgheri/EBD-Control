@@ -116,7 +116,8 @@ fun ChamadaScreen() {
     // Lição e oferta só viram "rascunho" depois que a pessoa mexe nelas; o que vem de uma
     // chamada já gravada não conta, e não pode sobrescrever o que ela digitou.
     var camposEditados by rememberSaveable { mutableStateOf(false) }
-    var salvando by remember { mutableStateOf(false) }
+    val salvando by vm.salvando.collectAsStateWithLifecycle()
+    val resultado by vm.resultado.collectAsStateWithLifecycle()
     var trocaPedida by remember { mutableStateOf<TrocaDeChamada?>(null) }
     val marcas = rememberSaveable(saver = marcasSaver) { mutableStateMapOf<Long, Marca>() }
     var confirmarExcluir by rememberSaveable { mutableStateOf(false) }
@@ -176,9 +177,36 @@ fun ChamadaScreen() {
         oferta = if (ch != null && ch.oferta > 0.0) ofertaParaTexto(ch.oferta) else ""
     }
 
+    // O desfecho do salvamento chega pelo ViewModel, então vale mesmo que a tela tenha sido
+    // recriada (rotação) no meio: quem limpa o rascunho é a composição que está viva agora.
+    LaunchedEffect(resultado) {
+        val r = resultado ?: return@LaunchedEffect
+        vm.resultadoVisto()
+        if (r.erro != null) {
+            // Nada foi gravado e o rascunho continua na tela.
+            scope.launch {
+                snackbar.showSnackbar(
+                    "Não foi possível salvar: ${r.erro.message ?: "erro desconhecido"}. " +
+                        "Suas marcações continuam aqui; tente de novo."
+                )
+            }
+            return@LaunchedEffect
+        }
+        scope.launch { snackbar.showSnackbar(if (r.eraEdicao) "Chamada atualizada!" else "Chamada salva!") }
+        festa++ // só visual: toca o efeito, não mexe nos dados
+        visitantesNovos.clear()
+        visNome = ""; visTel = ""
+        camposEditados = false
+        // Salvo, o banco volta a ser a verdade: solta a precedência dos toques para o
+        // recarregamento abaixo valer.
+        tocados.clear()
+        vm.carregar(r.classeId, r.data) // recarrega já com o que foi salvo
+    }
+
     val rascunhoPendente = temRascunho(tocados.toList(), camposEditados, visitantesNovos.size, visNome, visTel)
     val pedirTroca = { troca: TrocaDeChamada ->
-        if (rascunhoPendente) trocaPedida = troca else troca.aplicar({ classeId = it }, { data = it })
+        if (salvando) Unit
+        else if (rascunhoPendente) trocaPedida = troca else troca.aplicar({ classeId = it }, { data = it })
     }
 
     val presentes = marcas.values.count { it.presente }
@@ -299,6 +327,12 @@ fun ChamadaScreen() {
                     enabled = !salvando,
                     onClick = {
                         val cid = classeId ?: return@Button
+                        if (visNome.isBlank() && visTel.isNotBlank()) {
+                            scope.launch {
+                                snackbar.showSnackbar("Há um telefone de visitante sem nome. Preencha o nome ou apague o telefone.")
+                            }
+                            return@Button
+                        }
                         // Nome digitado e ainda sem o "+" também é visitante: antes se perdia
                         // em silêncio ao salvar.
                         val extra = if (visNome.isNotBlank()) listOf(visNome.trim() to visTel.trim()) else emptyList()
@@ -310,7 +344,7 @@ fun ChamadaScreen() {
                             classeId = cid, data = data,
                             licao = licao.toIntOrNull() ?: 0,
                             oferta = oferta.replace(",", ".").toDoubleOrNull() ?: 0.0,
-                            visitantes = (chamadaExistente?.visitantes ?: 0) + novos.size
+                            visitantes = chamadaExistente?.visitantes ?: 0 // o repositório recontando pelas linhas
                         )
                         val presencas = alunos.map {
                             val mk = marcas[it.id] ?: Marca(false, false, false)
@@ -320,32 +354,7 @@ fun ChamadaScreen() {
                         val visitantes = novos.map {
                             Visitante(nome = it.first, telefone = it.second, data = data, classeId = cid)
                         }
-                        val eraEdicao = editando
-                        salvando = true
-                        vm.salvar(chamada, presencas, visitantes) { erro ->
-                            salvando = false
-                            if (erro != null) {
-                                // Nada foi gravado e o rascunho continua na tela.
-                                scope.launch {
-                                    snackbar.showSnackbar(
-                                        "Não foi possível salvar: ${erro.message ?: "erro desconhecido"}. " +
-                                            "Suas marcações continuam aqui; tente de novo."
-                                    )
-                                }
-                                return@salvar
-                            }
-                            scope.launch {
-                                snackbar.showSnackbar(if (eraEdicao) "Chamada atualizada!" else "Chamada salva!")
-                            }
-                            festa++ // só visual: toca o efeito, não mexe nos dados
-                            visitantesNovos.clear()
-                            visNome = ""; visTel = ""
-                            camposEditados = false
-                            // Salvo, o banco volta a ser a verdade: solta a precedência
-                            // dos toques para o recarregamento abaixo valer.
-                            tocados.clear()
-                            vm.carregar(cid, data) // recarrega já com o que foi salvo
-                        }
+                        vm.salvar(chamada, presencas, visitantes, eraEdicao = editando)
                     },
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                     shape = RoundedCornerShape(16.dp)

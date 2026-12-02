@@ -87,9 +87,22 @@ class Repository(private val db: AppDatabase) {
     suspend fun salvarChamadaCompleta(
         chamada: Chamada, presencas: List<Presenca>, visitantes: List<Visitante>
     ): Long = db.withTransaction {
-        val id = salvarChamada(chamada, presencas)
-        visitantes.forEach { salvarVisitante(it) }
-        id
+        val classeUid = classeDao.porId(chamada.classeId)?.uid ?: ""
+        visitantes.forEach { v ->
+            // uid determinístico (classe + dia + nome): salvar de novo, ou o mesmo visitante
+            // lançado em outro celular, atualiza a mesma linha em vez de duplicar.
+            val uid = "visitante:$classeUid:${v.data}:${v.nome.trim().lowercase()}"
+            val existente = visitanteDao.porUid(uid)
+            when {
+                existente == null -> salvarVisitante(v.copy(uid = uid))
+                existente.deleted == true ->
+                    salvarVisitante(existente.copy(nome = v.nome, telefone = v.telefone, deleted = false))
+            }
+        }
+        // O contador da chamada vem das linhas: somar "o que já havia + os novos" repetia a
+        // conta toda vez que o mesmo salvamento se repetia.
+        val doDia = visitanteDao.contarDoDia(chamada.classeId, chamada.data)
+        salvarChamada(chamada.copy(visitantes = doDia), presencas)
     }
 
     suspend fun salvarChamada(chamada: Chamada, presencas: List<Presenca>): Long = db.withTransaction {
@@ -100,7 +113,14 @@ class Repository(private val db: AppDatabase) {
         val cid: Long = if (existente == null) {
             chamadaDao.inserir(chamada.copy(uid = chamadaUid, updatedAt = t, deleted = false))
         } else {
-            chamadaDao.atualizar(chamada.copy(id = existente.id, uid = chamadaUid, updatedAt = t, deleted = false))
+            // Só grava o que mudou: linha não tocada não ganha carimbo novo e não volta a
+            // viajar para a planilha (CLAUDE.md, "Telas que acumulam antes de gravar").
+            val mudou = existente.classeId != chamada.classeId || existente.data != chamada.data ||
+                existente.licao != chamada.licao || existente.oferta != chamada.oferta ||
+                existente.visitantes != chamada.visitantes || existente.deleted == true
+            if (mudou) {
+                chamadaDao.atualizar(chamada.copy(id = existente.id, uid = chamadaUid, updatedAt = t, deleted = false))
+            }
             existente.id
         }
 
@@ -110,7 +130,9 @@ class Repository(private val db: AppDatabase) {
             val puid = "$chamadaUid:$alunoUid"
             val ex = presencaDao.porUid(puid)
             val linha = p.copy(id = ex?.id ?: 0L, chamadaId = cid, uid = puid, updatedAt = t, deleted = false)
-            if (ex == null) presencaDao.inserir(linha) else presencaDao.atualizar(linha)
+            val igual = ex != null && ex.deleted != true && ex.chamadaId == cid &&
+                ex.presente == p.presente && ex.biblia == p.biblia && ex.revista == p.revista
+            if (ex == null) presencaDao.inserir(linha) else if (!igual) presencaDao.atualizar(linha)
         }
 
         // A oferta vive em `chamadas.oferta`. O lançamento financeiro espelhado que

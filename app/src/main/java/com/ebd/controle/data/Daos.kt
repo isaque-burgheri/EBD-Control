@@ -31,6 +31,9 @@ interface ClasseDao {
     @Query("SELECT * FROM classes WHERE uid = :uid LIMIT 1")
     suspend fun porUid(uid: String): Classe?
 
+    @Query("SELECT * FROM classes WHERE id = :id LIMIT 1")
+    suspend fun porId(id: Long): Classe?
+
     @Insert suspend fun inserir(c: Classe): Long
     @Update suspend fun atualizar(c: Classe)
     @Query("DELETE FROM classes") suspend fun deletarTudo()
@@ -210,6 +213,10 @@ interface VisitanteDao {
 
     @Query("SELECT COUNT(*) FROM visitantes WHERE convertido = 0 AND IFNULL(deleted,0)=0")
     suspend fun contarPendentes(): Int
+
+    /** Visitantes de uma classe num dia (a data é a mesma gravada na chamada). */
+    @Query("SELECT COUNT(*) FROM visitantes WHERE classeId = :classeId AND data = :data AND IFNULL(deleted,0)=0")
+    suspend fun contarDoDia(classeId: Long, data: Long): Int
 
     @Query("SELECT * FROM visitantes") suspend fun todosIncl(): List<Visitante>
     @Query("SELECT * FROM visitantes WHERE uid = :uid LIMIT 1") suspend fun porUid(uid: String): Visitante?

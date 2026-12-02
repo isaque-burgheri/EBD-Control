@@ -179,23 +179,38 @@ class ChamadaViewModel(app: Application) : AndroidViewModel(app) {
         _presencasExistentes.value = ch?.let { repo.presencasDaChamada(it.id) } ?: emptyList()
     }
 
+    /** Resultado de um salvamento. O estado vive aqui, e não na tela, para sobreviver à rotação. */
+    data class ResultadoSalvar(val classeId: Long, val data: Long, val eraEdicao: Boolean, val erro: Throwable?)
+
+    private val _salvando = MutableStateFlow(false)
+    val salvando: StateFlow<Boolean> = _salvando.asStateFlow()
+
+    private val _resultado = MutableStateFlow<ResultadoSalvar?>(null)
+    val resultado: StateFlow<ResultadoSalvar?> = _resultado.asStateFlow()
+
+    /** A tela já tratou o resultado atual. */
+    fun resultadoVisto() { _resultado.value = null }
+
     /**
-     * Grava tudo numa transação. [onDone] recebe `null` se deu certo ou o erro: a tela
-     * mantém o rascunho quando falha, para a pessoa tentar de novo sem remarcar nada.
+     * Grava tudo numa transação, uma de cada vez (toque duplo é ignorado). O desfecho chega
+     * por [resultado]: a tela limpa o rascunho só se deu certo, e o mantém se falhou.
      */
-    fun salvar(
-        chamada: Chamada, presencas: List<Presenca>, visitantes: List<Visitante>,
-        onDone: (Throwable?) -> Unit
-    ) = viewModelScope.launch {
-        val erro = try {
-            repo.salvarChamadaCompleta(chamada, presencas, visitantes)
-            null
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            e
+    fun salvar(chamada: Chamada, presencas: List<Presenca>, visitantes: List<Visitante>, eraEdicao: Boolean) {
+        if (_salvando.value) return
+        _salvando.value = true
+        viewModelScope.launch {
+            val erro = try {
+                repo.salvarChamadaCompleta(chamada, presencas, visitantes)
+                null
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e
+            } finally {
+                _salvando.value = false
+            }
+            _resultado.value = ResultadoSalvar(chamada.classeId, chamada.data, eraEdicao, erro)
         }
-        onDone(erro)
     }
 
     /** Exclui a chamada carregada (junto das presenças e da oferta vinculada). */
