@@ -31,7 +31,8 @@ Room local + sincronização de mão dupla com uma planilha, via Apps Script
 - **Exclusão é lógica.** A linha nunca some, fica com `deleted = 1` — é assim que a
   exclusão se propaga para os outros celulares.
 - **`uid` determinístico onde a linha é única por natureza**: presença é
-  `"chamadaUid:alunoUid"`, ponto é `"alunoUid:criterioUid:data"`, contribuição é
+  `"chamadaUid:alunoUid"`, chamada nova é `"chamada:classeUid:diaUtc"` (chamada antiga mantém o uid
+  aleatório que já tem; a excluída do mesmo dia é reaproveitada), ponto é `"alunoUid:criterioUid:data"`, contribuição é
   `"contrib:alunoUid:ano:mes"`. É o que impede dois celulares de criarem linhas
   duplicadas para o mesmo fato.
 - **Campo ausente é falta de informação, não exclusão.** Um aparelho numa versão

@@ -165,7 +165,14 @@ class Repository(private val db: AppDatabase) {
         val t = agora()
         val (ini, fim) = chamada.data.intervaloDoDiaUtc()
         val existente = chamadaDao.buscarNoDia(chamada.classeId, ini, fim)
-        val chamadaUid = existente?.uid ?: chamada.uid ?: novoUid()
+        // uid determinístico (classe + dia) para chamada NOVA: dois celulares offline que abrem o
+        // mesmo domingo chegam ao mesmo uid e a planilha os junta, em vez de criar duas chamadas
+        // (e presenças em dobro). Chamada que já existe mantém o uid que tem.
+        val classeUid = classeDao.porId(chamada.classeId)?.uid.orEmpty()
+        val uidDoDia = if (classeUid.isBlank()) null else "chamada:$classeUid:$ini"
+        val chamadaUid = existente?.uid ?: chamada.uid ?: uidDoDia ?: novoUid()
+        // Chamada excluída do mesmo dia: a linha é reaproveitada (o uid é único), não recriada.
+        val excluida = if (existente == null) chamadaDao.porUid(chamadaUid) else null
         val chamada = if (existente != null) {
             chamada.copy(
                 licao = if (licaoEditada) chamada.licao else existente.licao,
@@ -173,7 +180,11 @@ class Repository(private val db: AppDatabase) {
             )
         } else chamada
         val cid: Long = if (existente == null) {
-            chamadaDao.inserir(chamada.copy(uid = chamadaUid, updatedAt = t, deleted = false))
+            if (excluida == null) chamadaDao.inserir(chamada.copy(uid = chamadaUid, updatedAt = t, deleted = false))
+            else {
+                chamadaDao.atualizar(chamada.copy(id = excluida.id, uid = chamadaUid, updatedAt = t, deleted = false))
+                excluida.id
+            }
         } else {
             // Só grava o que mudou: linha não tocada não ganha carimbo novo e não volta a
             // viajar para a planilha (CLAUDE.md, "Telas que acumulam antes de gravar").
@@ -192,7 +203,8 @@ class Repository(private val db: AppDatabase) {
             val puid = "$chamadaUid:$alunoUid"
             val ex = presencaDao.porUid(puid)
             // Linha que já existe e que a pessoa não tocou: vale o banco, não a foto da tela.
-            if (ex != null && alunosAlterados != null && p.alunoId !in alunosAlterados) continue
+            // (Presença excluída não conta como "o que está no banco": a chamada foi refeita.)
+            if (ex != null && ex.deleted != true && alunosAlterados != null && p.alunoId !in alunosAlterados) continue
             val linha = p.copy(id = ex?.id ?: 0L, chamadaId = cid, uid = puid, updatedAt = t, deleted = false)
             val igual = ex != null && ex.deleted != true && ex.chamadaId == cid &&
                 ex.presente == p.presente && ex.biblia == p.biblia && ex.revista == p.revista
