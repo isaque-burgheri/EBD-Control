@@ -35,6 +35,7 @@ import com.ebd.controle.ui.components.Kicker
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.ui.graphics.Color
+import com.ebd.controle.data.FALTAS_PARA_ALERTA
 import com.ebd.controle.data.hojeMillis
 import com.ebd.controle.ui.nav.navegar
 import com.ebd.controle.ui.theme.LocalAppBrushes
@@ -78,6 +79,25 @@ fun DashboardScreen(nav: NavController) {
                 icone = Icons.Filled.PersonAdd,
                 destaque = pendentes > 0
             ) { navegar(nav, "visitantes") }
+        }
+
+        // ----- Faltas seguidas: só aparece quando há alguém para procurar -----
+        if (s.emFalta.isNotEmpty()) {
+            item { SecaoTitulo("Para procurar", "$FALTAS_PARA_ALERTA faltas seguidas ou mais") }
+            items(s.emFalta, key = { it.alunoId }) { m ->
+                Column {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(m.nome, style = MaterialTheme.typography.titleMedium)
+                            Text(m.classeNome, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text("${m.faltas} faltas", style = MaterialTheme.typography.labelLarge)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
         }
 
         // ----- Aniversariantes -----

@@ -90,6 +90,7 @@ class Repository(private val db: AppDatabase) {
 
     // ---------------- Chamadas / presenças ----------------
     val chamadas = chamadaDao.observarTodas()
+    val presencas = presencaDao.observarTodas()
     suspend fun chamadasDaClasse(classeId: Long) = chamadaDao.listarPorClasse(classeId)
     suspend fun ultimaChamada() = chamadaDao.ultima()
     suspend fun presencasDaChamada(chamadaId: Long) = presencaDao.listarPorChamada(chamadaId)

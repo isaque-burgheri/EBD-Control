@@ -116,6 +116,9 @@ interface PresencaDao {
     @Query("SELECT COUNT(*) FROM presencas WHERE chamadaId = :chamadaId AND IFNULL(deleted,0)=0")
     suspend fun contarTotal(chamadaId: Long): Int
 
+    @Query("SELECT * FROM presencas WHERE IFNULL(deleted,0)=0")
+    fun observarTodas(): kotlinx.coroutines.flow.Flow<List<Presenca>>
+
     @Query("SELECT * FROM presencas") suspend fun todosIncl(): List<Presenca>
     @Query("SELECT * FROM presencas WHERE uid = :uid LIMIT 1") suspend fun porUid(uid: String): Presenca?
 

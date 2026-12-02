@@ -101,7 +101,8 @@ data class DashboardState(
     val totalClasses: Int = 0, val totalAlunos: Int = 0,
     val ultimaData: Long? = null, val ultimaPct: Float = 0f,
     val ofertasMes: Double = 0.0, val aniversariantes: List<AniversarianteUi> = emptyList(),
-    val visitantesPendentes: Int = 0
+    val visitantesPendentes: Int = 0,
+    val emFalta: List<MembroEmFalta> = emptyList()
 )
 
 /* ----------------------- Classes ----------------------- */
@@ -822,8 +823,8 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = app.repo()
 
     val state: StateFlow<DashboardState> = combine(
-        repo.classes, repo.alunos, repo.chamadas, repo.visitantes
-    ) { classes, alunos, chamadas, visit ->
+        repo.classes, repo.alunos, repo.chamadas, repo.visitantes, repo.presencas
+    ) { classes, alunos, chamadas, visit, presencas ->
         val ultima = chamadas.firstOrNull()
 
         // Ofertas do mês, somadas das chamadas. Antes era o saldo da tabela
@@ -852,7 +853,8 @@ class DashboardViewModel(app: Application) : AndroidViewModel(app) {
             ultimaPct = 0f,
             ofertasMes = ofertas,
             aniversariantes = aniv,
-            visitantesPendentes = visit.count { !it.convertido }
+            visitantesPendentes = visit.count { !it.convertido },
+            emFalta = membrosComFaltasSeguidas(alunos, classes, chamadas, presencas)
         )
     }.stateInDefault(viewModelScope, DashboardState())
 }
