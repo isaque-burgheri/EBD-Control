@@ -26,5 +26,7 @@ class EBDApp : Application() {
         syncManager = SyncManager(this, repository, db)
         syncManager.iniciar()
         backupAutomatico = BackupAutomatico(this, repository)
+        // Reagenda o lembrete de domingo toda vez que o app sobe (o Android apaga alarmes às vezes).
+        com.ebd.controle.lembrete.LembreteChamada.agendar(this)
     }
 }

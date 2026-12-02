@@ -904,6 +904,15 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val _autoSync = MutableStateFlow(prefs.getBoolean("auto_sync", true))
     val autoSync: StateFlow<Boolean> = _autoSync.asStateFlow()
 
+    private val _lembrete = MutableStateFlow(com.ebd.controle.lembrete.LembreteChamada.ativo(app))
+    val lembrete: StateFlow<Boolean> = _lembrete.asStateFlow()
+
+    fun setLembrete(ligado: Boolean) {
+        prefs.edit().putBoolean(com.ebd.controle.lembrete.LembreteChamada.PREF, ligado).apply()
+        _lembrete.value = ligado
+        com.ebd.controle.lembrete.LembreteChamada.agendar(getApplication())   // religa ou cancela o alarme
+    }
+
     /** Estado e horário da última sincronização vêm direto do SyncManager. */
     val syncStatus: StateFlow<SyncStatus> = sync.status
     val ultimaSync: StateFlow<Long> = sync.ultimaSync

@@ -18,6 +18,20 @@ import com.ebd.controle.ui.nav.AppRoot
 import com.ebd.controle.ui.theme.EBDTheme
 
 class MainActivity : ComponentActivity() {
+
+    private val pedirAviso = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { /* negou ou aceitou: o lembrete simplesmente não aparece se negou */ }
+
+    /** Android 13+: o lembrete de domingo precisa de permissão para mostrar avisos. Pede uma vez só. */
+    private fun pedirPermissaoDeAvisoUmaVez() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
+        if (prefs.getBoolean("pediu_aviso", false)) return
+        prefs.edit().putBoolean("pediu_aviso", true).apply()
+        pedirAviso.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -34,6 +48,8 @@ class MainActivity : ComponentActivity() {
             }
             override fun onStop(owner: LifecycleOwner) = sync.aoFechar()
         })
+
+        pedirPermissaoDeAvisoUmaVez()
 
         setContent {
             val settingsVm: SettingsViewModel = viewModel()

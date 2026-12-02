@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.WarningAmber
@@ -76,6 +77,30 @@ fun SettingsScreen(nav: NavController) {
                 Switch(
                     checked = isDark,
                     onCheckedChange = { settingsVm.setDarkMode(it) },
+                    colors = com.ebd.controle.ui.components.realceSwitchColors()
+                )
+            }
+        }
+
+        // Lembrete de domingo
+        SettingsSection(title = "Lembrete", icon = Icons.Filled.Notifications) {
+            val lembrete by settingsVm.lembrete.collectAsStateWithLifecycle()
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text("Lembrar da chamada no domingo", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Um aviso às 10h20, só se alguma classe ainda não fez a chamada.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = lembrete,
+                    onCheckedChange = { settingsVm.setLembrete(it) },
                     colors = com.ebd.controle.ui.components.realceSwitchColors()
                 )
             }
