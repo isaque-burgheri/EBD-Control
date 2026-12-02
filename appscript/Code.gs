@@ -12,16 +12,19 @@
  *
  * PARA APLICAR MUDANÇAS (siga nesta ordem):
  * 0) Faça uma cópia da planilha (Arquivo -> Fazer uma cópia). Rede de segurança.
- *    Feche o app nos celulares para nenhuma sincronização correr junto.
  * 1) Cole este código no editor e salve.
- * 2) Implantar -> Gerenciar implantações -> Editar (lápis) -> Versão "Nova versão"
- *    -> Implantar. A URL /exec continua a mesma; não mexer no app.
- * 3) SÓ ENTÃO rode MIGRAR_PARA_V3, uma vez. Não apaga dado das abas que ficam.
+ * 2) Implantar -> Gerenciar implantações -> Editar (lápis) em CADA implantação ativa ->
+ *    Versão "Nova versão" -> Implantar. A URL /exec continua a mesma; não mexer no app.
+ *    Uma implantação esquecida numa versão antiga continua escrevendo no desenho antigo.
+ * 3) Rode DIAGNOSTICAR_PLANILHA (Diagnostico.gs): só lê e confere se títulos e dados batem.
  *
- *    A ordem importa: a migração converte updatedAt de data para número, mas
- *    quem atende o /exec é a versão IMPLANTADA. Se a implantação ainda for a v1,
- *    a primeira sincronização depois da migração grava tudo de volta como data e
- *    desfaz o trabalho.
+ * As antigas MIGRAR_PARA_Vn e RESETAR_E_CONFIGURAR foram REMOVIDAS: reescreviam títulos sem
+ * mover os dados e apagavam abas inteiras sem confirmar. Se um dia o esquema mudar, a
+ * migração deve ser escrita junto, testada em appscript/testes/ e ensaiada numa cópia.
+ *
+ * A cada requisição o script confere se os títulos de cada aba estão nas posições esperadas.
+ * Se não estiverem, RECUSA a requisição com uma mensagem: o app lê e grava por posição de
+ * coluna, e seguir adiante desalinharia carimbos e exclusões em silêncio.
  *
  * ---------------------------------------------------------------------------
  * MUDANÇAS DA V2 (correções de perda de dados) — ver docs/ANALISE.md
@@ -131,8 +134,13 @@ var FORMATO_TEXTO   = 'General';   // o resto: sem formatação, para 0/1 contin
 /* ===================== ENDPOINTS ===================== */
 
 function doGet() {
-  // Devolve tudo, para o app.
-  return json_(lerTudo_());
+  try {
+    verificarCabecalhos_();
+    // Devolve tudo, para o app.
+    return json_(lerTudo_());
+  } catch (err) {
+    return json_({ ok: false, erro: String(err && err.message ? err.message : err) });
+  }
 }
 
 function doPost(e) {
@@ -140,15 +148,40 @@ function doPost(e) {
   lock.waitLock(30000);
   try {
     CACHE_LOOKUP_ = {}; // zera cache de lookups para esta execução
+    verificarCabecalhos_();
     var body = JSON.parse(e.postData.contents);
     Object.keys(SCHEMA).forEach(function (name) {
       if (body && Array.isArray(body[name])) upsertAba_(name, body[name]);
     });
     return json_({ ok: true, dados: lerTudo_() });
   } catch (err) {
-    return json_({ ok: false, erro: String(err) });
+    return json_({ ok: false, erro: String(err && err.message ? err.message : err) });
   } finally {
     lock.releaseLock();
+  }
+}
+
+/**
+ * Confere, ANTES de ler ou gravar, se os títulos de cada aba existente estão onde o app espera.
+ * Lança um erro em português, que o app mostra, sem tocar em nada.
+ */
+function verificarCabecalhos_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var problemas = [];
+  Object.keys(SCHEMA).forEach(function (name) {
+    var sh = ss.getSheetByName(name);
+    if (!sh || sh.getLastRow() < 1) return;               // aba nova: o script cria o cabeçalho
+    var def = SCHEMA[name];
+    var cab = sh.getRange(1, 1, 1, def.titulos.length).getValues()[0];
+    for (var i = 0; i < def.titulos.length; i++) {
+      if (String(cab[i]) !== def.titulos[i]) {
+        problemas.push('aba "' + name + '", coluna ' + (i + 1) + ': esperava "' + def.titulos[i] + '"');
+        break;
+      }
+    }
+  });
+  if (problemas.length) {
+    throw new Error('Planilha com colunas fora do lugar (' + problemas.join('; ') + '). Nada foi lido nem gravado. Avise quem cuida do sistema.');
   }
 }
 
@@ -219,7 +252,15 @@ function upsertAba_(name, registros) {
       var atualU = matriz[idx][idxUpd];
       if (atualU instanceof Date) atualU = atualU.getTime();
       // Estritamente maior, igual ao critério do app. Ver MUDANÇAS DA V2, item 2.
-      if (incoming > (Number(atualU) || 0)) { matriz[idx] = linhaArr; mudou = true; }
+      if (incoming > (Number(atualU) || 0)) {
+        // Campo AUSENTE no que o aparelho mandou (aparelho em versão antiga, por exemplo) é
+        // falta de informação, não "apague isto": a célula que já está na planilha é mantida.
+        // Valor nulo explícito continua esvaziando a célula de propósito.
+        cols.forEach(function (c, k) {
+          if (reg[c] === undefined) linhaArr[k] = matriz[idx][k];
+        });
+        matriz[idx] = linhaArr; mudou = true;
+      }
     } else {
       mapa[reg.uid] = matriz.length;
       matriz.push(linhaArr);
@@ -400,129 +441,4 @@ function preencherApoio_(sh, name) {
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
-}
-
-/* ===================== SETUP / RESET / MIGRAÇÃO ===================== */
-
-function RESETAR_E_CONFIGURAR() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  Object.keys(SCHEMA).forEach(function (name) {
-    var sh = ss.getSheetByName(name);
-    if (sh) ss.deleteSheet(sh);
-    sh = ss.insertSheet(name);
-    escreverCabecalho_(sh, name);
-  });
-  ss.toast('Abas recriadas. Publique e sincronize o app.', 'EBD Sync', 6);
-}
-
-/**
- * Migração para o esquema atual. Rodar UMA vez após colar este código.
- *
- * - Arquiva as abas que saíram do esquema (finanças e revistas antigas).
- * - Reescreve os cabeçalhos.
- * - Converte `updatedAt` de célula de data para número puro.
- * - Limpa a formatação de data das colunas que não são data, e reaplica as
- *   colunas de apoio.
- */
-function MIGRAR_PARA_V3() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-
-  // Abas que saíram do app. Renomeadas em vez de apagadas: se você ainda quiser
-  // consultar o histórico de finanças ou de entregas de revista, ele continua aí —
-  // o script simplesmente para de tocar nelas.
-  ['financeiro', 'revistasPrecos', 'revistasEntregas'].forEach(function (nome) {
-    var sh = ss.getSheetByName(nome);
-    if (sh) sh.setName(nome + ' (arquivada)');
-  });
-
-  Object.keys(SCHEMA).forEach(function (name) {
-    var sh = aba_(name);
-    escreverCabecalho_(sh, name);
-
-    var def = SCHEMA[name];
-    var lastRow = sh.getLastRow();
-    if (lastRow < 2) { preencherApoio_(sh, name); return; }
-
-    var colUpd = def.campos.indexOf('updatedAt') + 1;
-
-    // Tira a formatação de data das colunas que NÃO são data, antes de qualquer
-    // leitura. Enquanto o formato estiver lá, getValues() devolve Date no lugar do
-    // 0/1 guardado — foi o que quebrou a coluna `especial` em `alunos`. Sem o
-    // formato, o valor volta a ser lido como número, sem precisar converter nada.
-    //
-    // As colunas que de fato guardam data (e o updatedAt, ainda em formato de data
-    // neste ponto) ficam de fora: limpar o formato delas faria getValues() devolver
-    // o serial de dias do Sheets, e a conversão logo abaixo interpretaria esse
-    // número como milissegundos — jogando toda data para 1970.
-    for (var c = 1; c <= def.campos.length; c++) {
-      var campo = def.campos[c - 1];
-      if (def.datas.hasOwnProperty(campo) || c === colUpd) continue;
-      sh.getRange(2, c, lastRow - 1, 1).setNumberFormat(FORMATO_TEXTO);
-    }
-    SpreadsheetApp.flush();
-    if (colUpd > 0) {
-      var rng = sh.getRange(2, colUpd, lastRow - 1, 1);
-      var novos = rng.getValues().map(function (row) {
-        var v = row[0];
-        if (v instanceof Date) return [v.getTime()];
-        var n = Number(v);
-        return [n > 0 ? n : ''];
-      });
-      rng.setValues(novos);
-    }
-
-    // Garante que os campos que SÃO data continuem como Date de verdade.
-    Object.keys(def.datas).forEach(function (campo) {
-      var col = def.campos.indexOf(campo) + 1;
-      if (col < 1) return;
-      var r = sh.getRange(2, col, lastRow - 1, 1);
-      var vals = r.getValues().map(function (row) {
-        var v = row[0];
-        if (v instanceof Date) return [v];
-        return [paraCelulaData_(v)];
-      });
-      r.setValues(vals);
-    });
-
-    aplicarFormatoData_(sh, name);
-    preencherApoio_(sh, name);
-  });
-
-  ss.toast('Migração concluída. Abas de finanças e revistas antigas foram arquivadas.', 'EBD Sync', 6);
-}
-
-/**
- * Migração para o esquema com contribuições dos professores. Rodar UMA vez.
- *
- * - `alunos` ganha a coluna "Professor" antes de "Atualizado em". Inserir no lugar
- *   certo é obrigatório: as abas são lidas por POSIÇÃO de coluna, e uma coluna a
- *   mais no fim faria `updatedAt` e `deleted` serem lidos deslocados.
- * - `contribuicoes` é criada vazia, com cabeçalho.
- *
- * É seguro rodar de novo: se a coluna já estiver lá, nada acontece.
- */
-function MIGRAR_PARA_V4() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-
-  var sh = ss.getSheetByName('alunos');
-  if (sh) {
-    var col = SCHEMA.alunos.campos.indexOf('professor') + 1;
-    var titulo = SCHEMA.alunos.titulos[col - 1];
-    if (sh.getRange(1, col).getValue() !== titulo) {
-      sh.insertColumnBefore(col);
-      // 0 explícito, e não célula vazia: o app lê a coluna crua, e vazio numa
-      // planilha já migrada seria indistinguível de "o aparelho não enviou o campo".
-      var linhas = sh.getLastRow() - 1;
-      if (linhas > 0) {
-        sh.getRange(2, col, linhas, 1).setValue(0);
-        sh.getRange(2, col, linhas, 1).setNumberFormat(FORMATO_TEXTO);
-      }
-      escreverCabecalho_(sh, 'alunos');
-      preencherApoio_(sh, 'alunos');
-    }
-  }
-
-  aba_('contribuicoes');
-
-  ss.toast('Planilha pronta: coluna Professor e aba contribuicoes.', 'EBD Sync', 6);
 }

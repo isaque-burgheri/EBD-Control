@@ -9,7 +9,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 class AbaFalsa {
-  constructor(nome) { this.nome = nome; this.linhas = []; this.formatos = {}; }
+  constructor(nome, registro) { this.nome = nome; this.linhas = []; this.formatos = {}; this.registro = registro; }
   getLastRow() { return this.linhas.length; }
   getLastColumn() { return this.linhas.reduce((m, l) => Math.max(m, l.length), 0); }
   getRange(l, c, nl = 1, nc = 1) {
@@ -40,7 +40,8 @@ class AbaFalsa {
     };
   }
   setFrozenRows() {}
-  setName(n) { this.nome = n; }
+  setName(n) { delete this.registro[this.nome]; this.nome = n; this.registro[n] = this; return this; }
+  copyTo(ss) { const nova = ss.insertSheet('Cópia de ' + this.nome); nova.linhas = this.linhas.map((l) => l.slice()); return nova; }
   insertColumnBefore() { throw new Error('insertColumnBefore não é usado nos testes'); }
 }
 
@@ -49,7 +50,7 @@ function carregarScript() {
   const abas = {};
   const planilha = {
     getSheetByName: (n) => abas[n] || null,
-    insertSheet: (n) => (abas[n] = new AbaFalsa(n)),
+    insertSheet: (n) => (abas[n] = new AbaFalsa(n, abas)),
     deleteSheet() {}, toast() {},
   };
   const contexto = {
