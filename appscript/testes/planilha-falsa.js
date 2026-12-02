@@ -11,6 +11,7 @@ const vm = require('node:vm');
 class AbaFalsa {
   constructor(nome) { this.nome = nome; this.linhas = []; this.formatos = {}; }
   getLastRow() { return this.linhas.length; }
+  getLastColumn() { return this.linhas.reduce((m, l) => Math.max(m, l.length), 0); }
   getRange(l, c, nl = 1, nc = 1) {
     const aba = this;
     const celula = (i, j) => (aba.linhas[l - 1 + i] || [])[c - 1 + j];
