@@ -26,3 +26,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Rodar testes
         run: bash ./gradlew --no-daemon :app:testDebugUnitTest --stacktrace
+
+  script-da-planilha:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # Roda o Code.gs de verdade contra uma planilha falsa em memória. Não acessa a internet.
+      - name: Testar o script da planilha
+        run: node --test appscript/testes/

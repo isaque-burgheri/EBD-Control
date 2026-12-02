@@ -74,6 +74,17 @@ ensina (Crianças), e `cargo` é texto livre onde só 3 de 10 professores tinham
 "Professor". A tela de Contribuições lista quem tem essa marca e está ativo;
 desmarcar tira a pessoa da lista sem apagar o histórico dela.
 
+## Testes do script da planilha
+
+`appscript/Code.gs` roda de verdade, numa planilha falsa em memória, com Node (sem internet):
+
+```bash
+node --test appscript/testes/
+```
+
+Mexeu no `Code.gs`? Rode isto e acrescente um teste em `appscript/testes/`. Publicar a mudança
+continua sendo manual: colar o código e criar uma **nova versão** da implantação.
+
 ## Versão
 
 **Uma linha só**, em `app/build.gradle.kts`:

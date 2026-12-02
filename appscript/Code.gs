@@ -210,10 +210,7 @@ function upsertAba_(name, registros) {
       var v = reg[c];
       if (v === undefined || v === null) return '';
       if (typeof v === 'boolean') return v ? 1 : 0;
-      if (def.datas.hasOwnProperty(c)) {
-        var n = Number(v);
-        return n > 0 ? new Date(n) : '';
-      }
+      if (def.datas.hasOwnProperty(c)) return paraCelulaData_(v);
       return v;
     });
     var incoming = Number(reg.updatedAt) || 0;
@@ -247,6 +244,25 @@ function upsertAba_(name, registros) {
 
   aplicarFormatoData_(sh, name);
   preencherApoio_(sh, name);
+}
+
+/* ===================== DATAS ===================== */
+
+/** 1900-01-01 em ms: antes disso o Sheets não representa a data de forma confiável. */
+var DATA_MINIMA_ = -2208988800000;
+
+/**
+ * Milissegundos (como o app envia) -> o que vai na célula de data: um Date, ou '' se não há data.
+ *
+ * Aceita valores NEGATIVOS: quem nasceu antes de 1970 tem a data em ms abaixo de zero, e o teste
+ * antigo `n > 0` a apagava da planilha. Só são "sem data": vazio, zero (como no app), texto que
+ * não é número e datas anteriores a 1900.
+ */
+function paraCelulaData_(v) {
+  if (v === '' || v === null || v === undefined) return '';
+  var n = Number(v);
+  if (!isFinite(n) || n === 0 || n < DATA_MINIMA_) return '';
+  return new Date(n);
 }
 
 /* ===================== ABA + CABEÇALHO ===================== */
@@ -463,8 +479,7 @@ function MIGRAR_PARA_V3() {
       var vals = r.getValues().map(function (row) {
         var v = row[0];
         if (v instanceof Date) return [v];
-        var n = Number(v);
-        return n > 0 ? [new Date(n)] : [''];
+        return [paraCelulaData_(v)];
       });
       r.setValues(vals);
     });
