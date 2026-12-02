@@ -31,6 +31,9 @@ interface ClasseDao {
     @Query("SELECT * FROM classes WHERE uid = :uid LIMIT 1")
     suspend fun porUid(uid: String): Classe?
 
+    @Query("SELECT * FROM classes WHERE id = :id LIMIT 1")
+    suspend fun porId(id: Long): Classe?
+
     @Insert suspend fun inserir(c: Classe): Long
     @Update suspend fun atualizar(c: Classe)
     @Query("DELETE FROM classes") suspend fun deletarTudo()
@@ -52,6 +55,10 @@ interface AlunoDao {
 
     @Query("SELECT COUNT(*) FROM alunos WHERE ativo = 1 AND IFNULL(deleted,0)=0")
     suspend fun contarAtivos(): Int
+
+    /** Todos os membros não excluídos da classe, inclusive os inativos. */
+    @Query("SELECT COUNT(*) FROM alunos WHERE classeId = :classeId AND IFNULL(deleted,0)=0")
+    suspend fun contarDaClasse(classeId: Long): Int
 
     @Query("SELECT * FROM alunos") suspend fun todosIncl(): List<Aluno>
     @Query("SELECT * FROM alunos WHERE uid = :uid LIMIT 1") suspend fun porUid(uid: String): Aluno?
@@ -108,6 +115,9 @@ interface PresencaDao {
 
     @Query("SELECT COUNT(*) FROM presencas WHERE chamadaId = :chamadaId AND IFNULL(deleted,0)=0")
     suspend fun contarTotal(chamadaId: Long): Int
+
+    @Query("SELECT * FROM presencas WHERE IFNULL(deleted,0)=0")
+    fun observarTodas(): kotlinx.coroutines.flow.Flow<List<Presenca>>
 
     @Query("SELECT * FROM presencas") suspend fun todosIncl(): List<Presenca>
     @Query("SELECT * FROM presencas WHERE uid = :uid LIMIT 1") suspend fun porUid(uid: String): Presenca?
@@ -206,6 +216,10 @@ interface VisitanteDao {
 
     @Query("SELECT COUNT(*) FROM visitantes WHERE convertido = 0 AND IFNULL(deleted,0)=0")
     suspend fun contarPendentes(): Int
+
+    /** Visitantes de uma classe num dia, pela mesma faixa que a chamada usa para achar o dia. */
+    @Query("SELECT COUNT(*) FROM visitantes WHERE classeId = :classeId AND data >= :ini AND data < :fim AND IFNULL(deleted,0)=0")
+    suspend fun contarDoDia(classeId: Long, ini: Long, fim: Long): Int
 
     @Query("SELECT * FROM visitantes") suspend fun todosIncl(): List<Visitante>
     @Query("SELECT * FROM visitantes WHERE uid = :uid LIMIT 1") suspend fun porUid(uid: String): Visitante?

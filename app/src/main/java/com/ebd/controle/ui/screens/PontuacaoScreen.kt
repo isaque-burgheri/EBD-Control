@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,7 +19,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Tune
@@ -41,7 +41,11 @@ import com.ebd.controle.ui.PontuacaoViewModel
 import com.ebd.controle.ui.RankingLinhaUi
 import com.ebd.controle.ui.components.Dropdown
 import com.ebd.controle.ui.components.DateField
+import com.ebd.controle.ui.components.ConfirmarAcao
 import com.ebd.controle.ui.components.Kicker
+import com.ebd.controle.ui.components.realceChipColors
+import com.ebd.controle.ui.theme.Realce
+import com.ebd.controle.ui.theme.RealceConteudo
 import com.ebd.controle.ui.theme.Azul
 import com.ebd.controle.ui.theme.Verde
 import kotlinx.coroutines.launch
@@ -125,6 +129,7 @@ private fun AbaMarcar(
     val scope = rememberCoroutineScope()
 
     var troca by remember { mutableStateOf<TrocaPendente?>(null) }
+    var descartando by remember { mutableStateOf(false) }
 
     // Seleciona a 1ª classe automaticamente quando a tela abre.
     LaunchedEffect(classes) {
@@ -210,7 +215,7 @@ private fun AbaMarcar(
                 if (pendentes > 0) {
                     Spacer(Modifier.height(10.dp))
                     OutlinedButton(
-                        onClick = { vm.descartarRascunho() },
+                        onClick = { descartando = true },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = RoundedCornerShape(16.dp)
                     ) {
@@ -222,6 +227,16 @@ private fun AbaMarcar(
                 Spacer(Modifier.height(88.dp))
             }
         }
+    }
+
+    if (descartando) {
+        ConfirmarAcao(
+            titulo = "Descartar as marcações?",
+            texto = "$pendentes marcação(ões) ainda não salva(s) serão perdidas.",
+            rotuloConfirmar = "Descartar",
+            onConfirmar = { descartando = false; vm.descartarRascunho() },
+            onCancelar = { descartando = false }
+        )
     }
 
     val pedida = troca
@@ -289,7 +304,7 @@ private fun CartaoAlunoPontos(
                 Column(Modifier.weight(1f)) {
                     Text(linha.aluno.nome, fontWeight = FontWeight.SemiBold)
                     if (linha.aluno.especial) {
-                        Text("Especial (inclusão)", fontSize = 11.sp, color = Azul)
+                        Text("Especial (inclusão)", fontSize = 12.sp, color = Azul)
                     }
                 }
                 // Total do aluno no dia, em destaque.
@@ -346,7 +361,8 @@ private fun FlowChips(
                 FilterChip(
                     selected = qtd > 0,
                     onClick = { vm.alternar(linha.aluno.id, c, qtd == 0) },
-                    label = { Text("${c.nome} +${c.pontos}") }
+                    label = { Text("${c.nome} +${c.pontos}") },
+                    colors = realceChipColors()
                 )
             }
         }
@@ -363,16 +379,16 @@ private fun ChipQuantidade(rotulo: String, qtd: Int, onMenos: () -> Unit, onMais
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onMenos, modifier = Modifier.size(32.dp), enabled = ativo) {
-                Icon(Icons.Filled.Remove, "Menos", modifier = Modifier.size(16.dp))
+            IconButton(onClick = onMenos, modifier = Modifier.size(48.dp), enabled = ativo) {
+                Icon(Icons.Filled.Remove, "Diminuir $rotulo", modifier = Modifier.size(16.dp))
             }
             Text(
                 if (ativo) "$rotulo ×$qtd" else rotulo,
                 fontSize = 13.sp,
                 fontWeight = if (ativo) FontWeight.SemiBold else FontWeight.Normal
             )
-            IconButton(onClick = onMais, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Filled.Add, "Mais", modifier = Modifier.size(16.dp))
+            IconButton(onClick = onMais, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Filled.Add, "Aumentar $rotulo", modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -415,6 +431,20 @@ private fun AbaRanking(
             return@Column
         }
 
+        var previaAberta by remember { mutableStateOf(false) }
+        OutlinedButton(onClick = { previaAberta = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text("Compartilhar como imagem")
+        }
+        if (previaAberta) {
+            val titulo = if (classeRankingId == null) "Todas as classes" else opcoesFiltro[filtroIdx]
+            PreviaDoRanking(
+                titulo = titulo, subtitulo = trimestre.rotulo,
+                ranking = ranking.map { it.aluno.nome to it.pontos },
+                onFechar = { previaAberta = false }
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+
         LazyColumn {
             itemsIndexed(ranking) { idx, linha ->
                 LinhaRanking(idx + 1, linha)
@@ -426,11 +456,12 @@ private fun AbaRanking(
 
 @Composable
 private fun LinhaRanking(posicao: Int, linha: RankingLinhaUi) {
-    val corMedalha = when (posicao) {
-        1 -> Color(0xFFD4AF37)   // ouro
-        2 -> Color(0xFF9AA0A6)   // prata
-        3 -> Color(0xFFB08D57)   // bronze
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    // O pódio se distingue pelo número no selo, não por cores de medalha: ouro e prata
+    // sobre papel não tinham contraste, e o troféu não dizia a posição.
+    val selo = when (posicao) {
+        1 -> Realce
+        2, 3 -> MaterialTheme.colorScheme.surfaceContainerHighest
+        else -> Color.Transparent
     }
     Card(
         Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -441,11 +472,14 @@ private fun LinhaRanking(posicao: Int, linha: RankingLinhaUi) {
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(36.dp).clip(CircleShape).background(corMedalha.copy(alpha = 0.18f)),
+                Modifier.size(40.dp).clip(CircleShape).background(selo),
                 contentAlignment = Alignment.Center
             ) {
-                if (posicao <= 3) Icon(Icons.Filled.EmojiEvents, null, tint = corMedalha, modifier = Modifier.size(20.dp))
-                else Text("$posicao", fontWeight = FontWeight.Bold, color = corMedalha)
+                Text(
+                    "$posicao",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = if (posicao == 1) RealceConteudo else MaterialTheme.colorScheme.onSurface
+                )
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -469,6 +503,7 @@ private fun CriteriosDialog(
 ) {
     var editando by remember { mutableStateOf<CriterioPontuacao?>(null) }
     var criando by remember { mutableStateOf(false) }
+    var excluir by remember { mutableStateOf<CriterioPontuacao?>(null) }
 
     AlertDialog(
         onDismissRequest = onFechar,
@@ -491,12 +526,12 @@ private fun CriteriosDialog(
                                 Column(Modifier.weight(1f)) {
                                     Text(c.nome)
                                     if (c.porQuantidade)
-                                        Text("por unidade", fontSize = 11.sp,
+                                        Text("por unidade", fontSize = 12.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Text("+${c.pontos}", fontWeight = FontWeight.SemiBold)
-                                IconButton(onClick = { onExcluir(c) }, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.Filled.Delete, "Excluir",
+                                IconButton(onClick = { excluir = c }, modifier = Modifier.size(48.dp)) {
+                                    Icon(Icons.Filled.Delete, "Excluir o critério ${c.nome}",
                                         tint = MaterialTheme.colorScheme.error.copy(alpha = 0.6f),
                                         modifier = Modifier.size(18.dp))
                                 }
@@ -511,6 +546,16 @@ private fun CriteriosDialog(
         },
         confirmButton = { TextButton(onClick = onFechar) { Text("Fechar") } }
     )
+
+    excluir?.let { c ->
+        ConfirmarAcao(
+            titulo = "Excluir o critério ${c.nome}?",
+            texto = "Ele deixa de aparecer para marcar pontos. Os pontos já lançados continuam no histórico.",
+            rotuloConfirmar = "Excluir",
+            onConfirmar = { excluir = null; onExcluir(c) },
+            onCancelar = { excluir = null }
+        )
+    }
 
     val alvo = editando
     if (alvo != null || criando) {
@@ -565,5 +610,38 @@ private fun CriterioEditDialog(
             ) { Text("Salvar") }
         },
         dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } }
+    )
+}
+
+/** Mostra a imagem como ficará, com a opção de esconder os nomes, antes de compartilhar. */
+@Composable
+private fun PreviaDoRanking(titulo: String, subtitulo: String, ranking: List<Pair<String, Int>>, onFechar: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var ocultar by remember { mutableStateOf(false) }
+    val bmp = remember(ranking, ocultar, titulo, subtitulo) {
+        com.ebd.controle.ui.desenharRanking(titulo, subtitulo, com.ebd.controle.ui.linhasDaImagem(ranking, ocultar))
+    }
+    AlertDialog(
+        onDismissRequest = onFechar,
+        title = { Text("Compartilhar ranking") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                androidx.compose.foundation.Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = "Prévia da imagem do ranking de $titulo, $subtitulo",
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Esconder os nomes", Modifier.weight(1f))
+                    Switch(checked = ocultar, onCheckedChange = { ocultar = it },
+                        colors = com.ebd.controle.ui.components.realceSwitchColors())
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { com.ebd.controle.ui.compartilharImagem(ctx, bmp); onFechar() }) { Text("Compartilhar") }
+        },
+        dismissButton = { TextButton(onClick = onFechar) { Text("Cancelar") } }
     )
 }

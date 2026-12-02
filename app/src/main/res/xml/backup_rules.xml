@@ -1,2 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<full-backup-content />
+<!-- As cópias automáticas (telefones, nascimentos) não vão para o backup em nuvem do Google:
+     expõem dado pessoal e estouram o limite de tamanho do backup do Android. -->
+<full-backup-content>
+    <exclude domain="file" path="backups/" />
+    <!-- A URL da planilha é um segredo: quem a tem lê e grava tudo. Não vai para a nuvem do Google. -->
+    <exclude domain="sharedpref" path="settings.xml" />
+</full-backup-content>

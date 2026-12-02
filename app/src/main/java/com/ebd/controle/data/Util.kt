@@ -30,6 +30,13 @@ fun formatarMesAno(millis: Long): String = millis.toLocalDate().format(fmtMesAno
 fun hojeMillis(): Long = LocalDate.now().toMillis()
 
 /**
+ * Data que a chamada abre por padrão: o domingo mais recente (hoje, se hoje é domingo). A EBD só
+ * acontece aos domingos; abrir na quarta com a data de quarta lançava a chamada no dia errado.
+ */
+fun domingoDaChamada(hoje: LocalDate = LocalDate.now()): Long =
+    hoje.minusDays((hoje.dayOfWeek.value % 7).toLong()).toMillis()
+
+/**
  * O DatePicker do Material3 devolve a data escolhida como meia-noite em UTC.
  * O resto do app trabalha com meia-noite no fuso local (hojeMillis()/toMillis()),
  * então convertemos para o mesmo padrão — senão a data escolhida no seletor não

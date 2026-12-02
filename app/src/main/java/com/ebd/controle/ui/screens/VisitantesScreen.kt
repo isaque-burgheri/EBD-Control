@@ -29,6 +29,7 @@ import com.ebd.controle.data.formatarData
 import com.ebd.controle.data.hojeMillis
 import com.ebd.controle.ui.VisitanteUi
 import com.ebd.controle.ui.VisitantesViewModel
+import com.ebd.controle.ui.components.ConfirmarAcao
 import com.ebd.controle.ui.components.DateField
 import com.ebd.controle.ui.components.Dropdown
 import com.ebd.controle.ui.theme.Azul
@@ -43,6 +44,7 @@ fun VisitantesScreen() {
 
     var mostrarAdd by remember { mutableStateOf(false) }
     var converter by remember { mutableStateOf<Visitante?>(null) }
+    var excluir by remember { mutableStateOf<Visitante?>(null) }
 
     val pendentes = lista.filter { !it.visitante.convertido }
     val convertidos = lista.filter { it.visitante.convertido }
@@ -79,7 +81,7 @@ fun VisitantesScreen() {
                         modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)
                     )
                 }
-                items(pendentes) { VisitanteCard(it, ctx, onConverter = { converter = it.visitante }, onExcluir = { vm.deletar(it.visitante) }) }
+                items(pendentes) { VisitanteCard(it, ctx, onConverter = { converter = it.visitante }, onExcluir = { excluir = it.visitante }) }
             }
             if (convertidos.isNotEmpty()) {
                 item {
@@ -91,10 +93,20 @@ fun VisitantesScreen() {
                         modifier = Modifier.padding(top = 24.dp, bottom = 8.dp)
                     )
                 }
-                items(convertidos) { VisitanteCard(it, ctx, onConverter = null, onExcluir = { vm.deletar(it.visitante) }) }
+                items(convertidos) { VisitanteCard(it, ctx, onConverter = null, onExcluir = { excluir = it.visitante }) }
             }
             item { Spacer(Modifier.height(88.dp)) }
         }
+    }
+
+    excluir?.let { v ->
+        ConfirmarAcao(
+            titulo = "Excluir o visitante ${v.nome}?",
+            texto = "O registro da visita sai da lista e some do relatório de visitantes.",
+            rotuloConfirmar = "Excluir",
+            onConfirmar = { excluir = null; vm.deletar(v) },
+            onCancelar = { excluir = null }
+        )
     }
 
     if (mostrarAdd) {
@@ -141,7 +153,7 @@ private fun VisitanteCard(ui: VisitanteUi, ctx: android.content.Context, onConve
                 Text(v.nome, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
                 if (v.convertido) {
                     Surface(color = Verde.copy(alpha = 0.2f), shape = RoundedCornerShape(8.dp)) {
-                        Text("Membro", color = Verde, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                        Text("Membro", color = Verde, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                     }
                 }
             }
@@ -171,18 +183,30 @@ private fun VisitanteCard(ui: VisitanteUi, ctx: android.content.Context, onConve
                     FilledTonalButton(
                         onClick = { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${v.telefone}"))) },
                         contentPadding = PaddingValues(horizontal = 12.dp),
-                        modifier = Modifier.height(36.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) { 
                         Icon(Icons.Filled.Call, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Ligar", fontSize = 13.sp) 
                     }
                 }
+                if (v.telefone.isNotBlank()) {
+                    OutlinedButton(
+                        onClick = {
+                            com.ebd.controle.ui.components.abrirWhatsApp(
+                                ctx, v.telefone,
+                                "Olá, ${v.nome.substringBefore(' ')}! Foi uma alegria receber você na EBD. Esperamos você de novo!"
+                            )
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("WhatsApp", fontSize = 13.sp) }
+                }
                 if (onConverter != null) {
                     Button(
                         onClick = onConverter,
                         contentPadding = PaddingValues(horizontal = 12.dp),
-                        modifier = Modifier.height(36.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Filled.CheckCircle, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
@@ -190,8 +214,8 @@ private fun VisitanteCard(ui: VisitanteUi, ctx: android.content.Context, onConve
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = onExcluir, modifier = Modifier.size(36.dp)) { 
-                    Icon(Icons.Filled.Delete, "Excluir", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f), modifier = Modifier.size(20.dp)) 
+                IconButton(onClick = onExcluir, modifier = Modifier.size(48.dp)) { 
+                    Icon(Icons.Filled.Delete, "Excluir o visitante ${ui.visitante.nome}", tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f), modifier = Modifier.size(20.dp)) 
                 }
             }
         }

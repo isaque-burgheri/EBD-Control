@@ -31,7 +31,8 @@ Room local + sincronização de mão dupla com uma planilha, via Apps Script
 - **Exclusão é lógica.** A linha nunca some, fica com `deleted = 1` — é assim que a
   exclusão se propaga para os outros celulares.
 - **`uid` determinístico onde a linha é única por natureza**: presença é
-  `"chamadaUid:alunoUid"`, ponto é `"alunoUid:criterioUid:data"`, contribuição é
+  `"chamadaUid:alunoUid"`, chamada nova é `"chamada:classeUid:diaUtc"` (chamada antiga mantém o uid
+  aleatório que já tem; a excluída do mesmo dia é reaproveitada), ponto é `"alunoUid:criterioUid:data"`, contribuição é
   `"contrib:alunoUid:ano:mes"`. É o que impede dois celulares de criarem linhas
   duplicadas para o mesmo fato.
 - **Campo ausente é falta de informação, não exclusão.** Um aparelho numa versão
@@ -39,11 +40,15 @@ Room local + sincronização de mão dupla com uma planilha, via Apps Script
   em todos os outros. Ver `temValor()` em `Repository.kt` — vale para célula vazia na
   planilha também.
 - As abas da planilha são lidas **por posição de coluna**. Inserir uma coluna no lugar
-  errado desalinha `updatedAt`/`deleted` silenciosamente. Toda mudança de schema
-  precisa de uma função `MIGRAR_PARA_Vn` no `Code.gs`, que o usuário roda uma vez.
+  errado desalinha `updatedAt`/`deleted` silenciosamente. O script confere os títulos
+  antes de ler/gravar e recusa se algo estiver fora do lugar. As antigas `MIGRAR_PARA_Vn`
+  e o reset foram **removidos** (apagavam dado); mudança de schema agora é feita com uma
+  função de reparo como `Reparo.gs` (simula, copia as abas, grava numa operação só) e testes
+  em `appscript/testes/`. **Uma única implantação** do script: duas versões ao mesmo tempo
+  foi o que desalinhou a planilha.
 - A URL `/exec` é **secreta**: `doGet` sem parâmetro devolve a planilha inteira, com
-  telefones e datas de nascimento. Só o recorte `?ranking=1` é público (é o que
-  alimenta o mural no GitHub Pages).
+  telefones e datas de nascimento. Não há recorte público: o mural na web foi
+  descontinuado. O ranking existe só dentro do app.
 
 Nada chama a sincronização diretamente. O `SyncManager` observa o `InvalidationTracker`
 do Room e dispara ~2,5 s depois de qualquer gravação, no foreground e a cada 15 min.
@@ -74,25 +79,37 @@ ensina (Crianças), e `cargo` é texto livre onde só 3 de 10 professores tinham
 "Professor". A tela de Contribuições lista quem tem essa marca e está ativo;
 desmarcar tira a pessoa da lista sem apagar o histórico dela.
 
+## Testes do script da planilha
+
+`appscript/Code.gs` roda de verdade, numa planilha falsa em memória, com Node (sem internet):
+
+```bash
+node --test "appscript/testes/*.test.js"
+```
+
+Mexeu no `Code.gs`? Rode isto e acrescente um teste em `appscript/testes/`. Publicar a mudança
+continua sendo manual: colar o código e criar uma **nova versão** da implantação.
+
 ## Versão
 
 **Uma linha só**, em `app/build.gradle.kts`:
 
 ```kotlin
-val versao = "3.6"
+val versao = "3.8"
 ```
 
-O `versionCode` é calculado (`3*100 + 6 = 306`). Nunca edite o `versionCode` à mão — foi
+O `versionCode` é calculado (`3*100 + 8 = 308`). Nunca edite o `versionCode` à mão — foi
 exatamente assim que ele ficou em `3` enquanto o nome já estava em `3.2`.
 
 ## Assinatura
 
-Os APKs distribuídos são **release, assinados com a chave do autor**
-(`keystore.properties` na raiz, fora do git — veja `keystore.properties.exemplo`).
-
-Nunca volte a distribuir APK de debug: a chave de debug é descartável e muda de máquina
-para máquina. Foi isso que impediu a 3.3 de instalar por cima da 3.2 e obrigou a
-desinstalar o app — com perda dos dados locais de quem não tinha sincronizado.
+**Hoje não existe chave de assinatura própria** (decisão do autor: não haverá). Sem
+`keystore.properties`, o `assembleRelease` sai sem assinatura e não instala; o APK que se instala é
+o de debug, assinado com a chave **do computador que o gerou**. Consequência: trocar de computador
+(ou formatar) impede a atualização por cima e obriga a desinstalar, perdendo dados locais de quem
+não sincronizou. Antes de reinstalar: sincronizar e exportar uma cópia pela tela Backup.
+Se um dia houver chave, `keystore.properties.exemplo` mostra o formato; `.jks` e senha ficam
+fora do git e fora do computador de trabalho.
 
 ## Build
 
@@ -108,6 +125,9 @@ caminho curto (`C:\gtmp`) antes de buildar.
 
 ## Migrações do Room
 
+Nunca ligue `fallbackToDestructiveMigration`: ele apaga o banco em silêncio. Rode
+`./gradlew :app:testDebugUnitTest` ao mexer em dados.
+
 Uma migração por versão, em `AppDatabase.kt`, e **atualize `VERSAO_ESQUEMA` junto** da
 anotação `@Database` (a anotação não aceita referência ao companion, então os dois
 espelham o mesmo número na mão).
@@ -121,7 +141,7 @@ pontuação sumiram numa instalação do zero.
 
 ## Ao adicionar uma tabela ou um campo
 
-Sete lugares, e esquecer um só aparece semanas depois:
+Oito lugares, e esquecer um só aparece semanas depois:
 
 1. `Entities.kt`
 2. `Daos.kt`
@@ -129,10 +149,24 @@ Sete lugares, e esquecer um só aparece semanas depois:
 4. `Repository.kt` — CRUD, `coletarParaBackup`, `restaurarDeBackup`, `limparTudo`,
    `montarPayloadSync`, `aplicarSync`
 5. `Backup.kt` — `DadosBackup`, escrita e leitura do `.json`
-6. `appscript/Code.gs` — `SCHEMA` e uma função `MIGRAR_PARA_Vn`
+6. `appscript/Code.gs` — `SCHEMA`, mais um reparo para planilhas já existentes (ver acima)
 7. A UI
+8. `SyncManager.TABELAS` (só tabela nova), senão a mudança não dispara a sincronização;
+   `TabelasObservadasTest` acusa o esquecimento
 
 ## Idioma
 
 Código, comentários e commits em **português**. Nomes de identificadores também
 (`salvarChamada`, `marcasSalvas`, `recarregarMarcacao`). Mantenha.
+
+## Outras regras que já custaram caro
+
+- **Carimbo (`updatedAt`) estritamente crescente** no aparelho (`Repository.agora()`, semeado
+  com o maior carimbo do banco ao abrir): relógio atrasado não pode fazer a edição nova perder.
+- **Resposta da planilha só é sucesso se tiver as listas** `classes` e `alunos`
+  (`SyncEngine.interpretar`); vazio ou `{}` é erro, nunca "Sincronizado".
+- **Sem "janela de eco"** no `SyncManager`: ela descartava edições do usuário.
+- **Chamada nova** usa o uid `chamada:classeUid:diaUtc`; a excluída do mesmo dia é reaproveitada.
+- Regras puras com testes: `Faltas.kt` (5 faltas seguidas), `WhatsApp.kt` (formatos de telefone),
+  `LembreteChamada` (10h20 de domingo), `RankingImagem.kt`.
+- ViewModels: um arquivo por tela em `ui/`; `Comum.kt` guarda `repo()` e `stateInDefault`.

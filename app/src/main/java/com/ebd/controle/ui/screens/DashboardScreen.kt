@@ -1,19 +1,14 @@
 package com.ebd.controle.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.School
@@ -23,7 +18,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -38,9 +32,16 @@ import com.ebd.controle.data.formatarData
 import com.ebd.controle.data.formatarMoeda
 import com.ebd.controle.ui.DashboardViewModel
 import com.ebd.controle.ui.components.Kicker
-import com.ebd.controle.ui.components.StatCard
-import com.ebd.controle.ui.theme.Azul
-import com.ebd.controle.ui.theme.Verde
+import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.HowToReg
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.automirrored.filled.Chat
+import com.ebd.controle.data.FALTAS_PARA_ALERTA
+import com.ebd.controle.data.hojeMillis
+import com.ebd.controle.ui.nav.navegar
+import com.ebd.controle.ui.theme.LocalAppBrushes
+import com.ebd.controle.ui.theme.Realce
+import com.ebd.controle.ui.theme.RealceConteudo
 import java.util.Calendar
 
 @Composable
@@ -53,75 +54,57 @@ fun DashboardScreen(nav: NavController) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp)
     ) {
-        // ----- Cabeçalho editorial: kicker + manchete Playfair -----
+        // ----- O que se faz no domingo vem primeiro -----
+        item { DestaqueChamada(s.ultimaData) { navegar(nav, "chamada") } }
+
+        // ----- Números, como numa página de relatório: sem caixas -----
         item {
-            Column(Modifier.padding(top = 8.dp, bottom = 6.dp)) {
-                Kicker("Escola Bíblica Dominical")
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = buildAnnotatedString {
-                        append("Sua ")
-                        withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append("Escola") }
-                        append(" Bíblica")
-                    },
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    saudacao(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Column {
+                Row(Modifier.padding(vertical = 8.dp)) {
+                    Numero(s.totalClasses.toString(), "Classes", Modifier.weight(1f))
+                    Numero(s.totalAlunos.toString(), "Membros", Modifier.weight(1f))
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Numero(formatarMoeda(s.ofertasMes), "Ofertas do mês", Modifier.padding(vertical = 12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
 
-        // ----- Cards de números -----
+        // ----- Visitantes: só chama atenção quando há alguém esperando -----
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard("Classes", s.totalClasses.toString(), accent = Azul, modifier = Modifier.weight(1f))
-                StatCard("Membros", s.totalAlunos.toString(), accent = Azul, modifier = Modifier.weight(1f))
-            }
-        }
-        item {
-            StatCard(
-                "Ofertas do Mês", formatarMoeda(s.ofertasMes),
-                subtitle = "Somadas das chamadas lançadas",
-                accent = Verde,
-                modifier = Modifier.fillMaxWidth()
-            )
+            val pendentes = s.visitantesPendentes
+            LinhaAcao(
+                titulo = "Visitantes",
+                detalhe = if (pendentes == 0) "Nenhum contato pendente"
+                          else "$pendentes aguardando acompanhamento",
+                icone = Icons.Filled.PersonAdd,
+                destaque = pendentes > 0
+            ) { navegar(nav, "visitantes") }
         }
 
-        // ----- Destaque de visitantes -----
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth().clickable { nav.navigate("visitantes") },
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Row(Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(40.dp).clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.PersonAdd, null, tint = MaterialTheme.colorScheme.secondary)
+        // ----- Faltas seguidas: só aparece quando há alguém para procurar -----
+        if (s.emFalta.isNotEmpty()) {
+            item { SecaoTitulo("Para procurar", "$FALTAS_PARA_ALERTA faltas seguidas ou mais") }
+            items(s.emFalta, key = { it.alunoId }) { m ->
+                Column {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(m.nome, style = MaterialTheme.typography.titleMedium)
+                            Text(m.classeNome, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text("${m.faltas} faltas", style = MaterialTheme.typography.labelLarge)
+                        if (m.telefone.isNotBlank()) {
+                            val ctx = androidx.compose.ui.platform.LocalContext.current
+                            IconButton(onClick = {
+                                com.ebd.controle.ui.components.abrirWhatsApp(
+                                    ctx, m.telefone, "Olá, ${m.nome.substringBefore(' ')}! Sentimos a sua falta na EBD. Está tudo bem? Um abraço!"
+                                )
+                            }) { Icon(Icons.AutoMirrored.Filled.Chat, "Chamar ${m.nome} pelo WhatsApp") }
+                        }
                     }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Novos Visitantes", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            if (s.visitantesPendentes == 0) "Nenhum contato pendente"
-                            else "${s.visitantesPendentes} aguardando acompanhamento",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Icon(Icons.Filled.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(8.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }
@@ -134,45 +117,136 @@ fun DashboardScreen(nav: NavController) {
             }
         } else {
             items(s.aniversariantes.take(5)) { a ->
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    ListItem(
-                        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                        headlineContent = { Text(a.nome, style = MaterialTheme.typography.titleMedium) },
-                        supportingContent = {
+                Column {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(a.nome, style = MaterialTheme.typography.titleMedium)
                             Text(
                                 "${a.classe} • ${a.diaSemana}, ${formatarData(a.dataNascimento)} • fará ${a.idadeQueFara}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        },
-                        leadingContent = {
-                            Box(
-                                Modifier.size(38.dp).clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.18f)),
-                                contentAlignment = Alignment.Center
-                            ) { Icon(Icons.Filled.Cake, null, tint = MaterialTheme.colorScheme.tertiary) }
-                        },
-                        trailingContent = {
-                            Text(a.quando, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         }
-                    )
+                        Spacer(Modifier.width(8.dp))
+                        Text(a.quando, style = MaterialTheme.typography.labelLarge)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }
 
-        // ----- Atalhos -----
-        item { SecaoTitulo("Atalhos") }
-        item { AtalhoCard("Pontuação e ranking dos alunos", Icons.Filled.EmojiEvents) { nav.navigate("pontos") } }
-        item { AtalhoCard("Relatórios e gráficos", Icons.Filled.BarChart) { nav.navigate("relatorios") } }
-        item { AtalhoCard("Contribuições dos professores", Icons.Filled.VolunteerActivism) { nav.navigate("contribuicoes") } }
-        item { AtalhoCard("Classes e professores", Icons.Filled.School) { nav.navigate("classes") } }
-        item { AtalhoCard("Ver todos os aniversariantes", Icons.Filled.Cake) { nav.navigate("aniversarios") } }
-        item { AtalhoCard("Backup e dados (exportar/importar)", Icons.Filled.CloudSync) { nav.navigate("backup") } }
+        // ----- Atalhos em duas colunas -----
+        item { SecaoTitulo("Mais") }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf(
+                    Triple("Relatórios", Icons.Filled.Assessment, "relatorios"),
+                    Triple("Contribuições", Icons.Filled.VolunteerActivism, "contribuicoes"),
+                    Triple("Classes", Icons.Filled.School, "classes"),
+                    Triple("Aniversários", Icons.Filled.Cake, "aniversarios"),
+                    Triple("Backup", Icons.Filled.CloudSync, "backup")
+                ).chunked(2).forEach { par ->
+                    Row(Modifier.height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        par.forEach { (titulo, icone, rota) ->
+                            Atalho(titulo, icone, Modifier.weight(1f).fillMaxHeight()) { nav.navigate(rota) }
+                        }
+                        if (par.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Bloco preto quente com o limão: a única peça "alta" da tela. */
+@Composable
+private fun DestaqueChamada(ultimaData: Long?, onClick: () -> Unit) {
+    val escuro = LocalAppBrushes.current.escuro
+    val fundo = if (escuro) MaterialTheme.colorScheme.surfaceContainerHigh else RealceConteudo
+    val texto = Color(0xFFF6F2EA)
+    Surface(color = fundo, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(24.dp)) {
+            Kicker(saudacao() + " • " + formatarData(hojeMillis()), cor = Realce)
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = buildAnnotatedString {
+                    append("Escola ")
+                    withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = Realce)) { append("Bíblica") }
+                    append("\nDominical")
+                },
+                style = MaterialTheme.typography.displaySmall,
+                color = texto
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (ultimaData == null) "Nenhuma chamada registrada ainda."
+                else "Última chamada em ${formatarData(ultimaData)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = texto.copy(alpha = 0.78f)
+            )
+            Spacer(Modifier.height(20.dp))
+            Button(
+                onClick = onClick,
+                colors = ButtonDefaults.buttonColors(containerColor = Realce, contentColor = RealceConteudo),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Icon(Icons.Filled.HowToReg, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Fazer chamada")
+            }
+        }
+    }
+}
+
+@Composable
+private fun Numero(valor: String, rotulo: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(valor, style = MaterialTheme.typography.displaySmall)
+        Kicker(rotulo)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LinhaAcao(titulo: String, detalhe: String, icone: ImageVector, destaque: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = if (destaque) Realce else MaterialTheme.colorScheme.surface,
+        contentColor = if (destaque) RealceConteudo else MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icone, null)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(titulo, style = MaterialTheme.typography.titleMedium)
+                Text(detalhe, style = MaterialTheme.typography.bodySmall)
+            }
+            Icon(Icons.Filled.ChevronRight, null)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Atalho(titulo: String, icone: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Icon(icone, null)
+            Spacer(Modifier.height(16.dp))
+            Text(titulo, style = MaterialTheme.typography.titleMedium)
+        }
     }
 }
 
@@ -197,33 +271,11 @@ private fun TextoVazio(texto: String) {
     Text(texto, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-@Composable
-private fun AtalhoCard(titulo: String, icone: ImageVector, onClick: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Row(Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(38.dp).clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) { Icon(icone, null, tint = MaterialTheme.colorScheme.primary) }
-            Spacer(Modifier.width(14.dp))
-            Text(titulo, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Icon(Icons.Filled.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
 private fun saudacao(): String {
     val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     return when {
-        h < 12 -> "Bom dia 🌅"
-        h < 18 -> "Boa tarde ☀️"
-        else -> "Boa noite 🌙"
+        h < 12 -> "Bom dia"
+        h < 18 -> "Boa tarde"
+        else -> "Boa noite"
     }
 }

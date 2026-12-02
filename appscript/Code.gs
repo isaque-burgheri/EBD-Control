@@ -8,22 +8,23 @@
  *       criterios, pontos, visitantes.
  *
  * doGet:
- *   - sem parâmetros            -> devolve TODAS as tabelas (usado pelo app)
- *   - ?ranking=1&ano=&trimestre -> devolve o ranking já calculado
- *     (todos os alunos ativos, mesmo com 0 pontos) para a folha de impressão.
+ *   - devolve TODAS as tabelas. A URL /exec é secreta.
  *
  * PARA APLICAR MUDANÇAS (siga nesta ordem):
  * 0) Faça uma cópia da planilha (Arquivo -> Fazer uma cópia). Rede de segurança.
- *    Feche o app nos celulares para nenhuma sincronização correr junto.
  * 1) Cole este código no editor e salve.
- * 2) Implantar -> Gerenciar implantações -> Editar (lápis) -> Versão "Nova versão"
- *    -> Implantar. A URL /exec continua a mesma; não mexer no app.
- * 3) SÓ ENTÃO rode MIGRAR_PARA_V3, uma vez. Não apaga dado das abas que ficam.
+ * 2) Implantar -> Gerenciar implantações -> Editar (lápis) em CADA implantação ativa ->
+ *    Versão "Nova versão" -> Implantar. A URL /exec continua a mesma; não mexer no app.
+ *    Uma implantação esquecida numa versão antiga continua escrevendo no desenho antigo.
+ * 3) Rode DIAGNOSTICAR_PLANILHA (Diagnostico.gs): só lê e confere se títulos e dados batem.
  *
- *    A ordem importa: a migração converte updatedAt de data para número, mas
- *    quem atende o /exec é a versão IMPLANTADA. Se a implantação ainda for a v1,
- *    a primeira sincronização depois da migração grava tudo de volta como data e
- *    desfaz o trabalho.
+ * As antigas MIGRAR_PARA_Vn e RESETAR_E_CONFIGURAR foram REMOVIDAS: reescreviam títulos sem
+ * mover os dados e apagavam abas inteiras sem confirmar. Se um dia o esquema mudar, a
+ * migração deve ser escrita junto, testada em appscript/testes/ e ensaiada numa cópia.
+ *
+ * A cada requisição o script confere se os títulos de cada aba estão nas posições esperadas.
+ * Se não estiverem, RECUSA a requisição com uma mensagem: o app lê e grava por posição de
+ * coluna, e seguir adiante desalinharia carimbos e exclusões em silêncio.
  *
  * ---------------------------------------------------------------------------
  * MUDANÇAS DA V2 (correções de perda de dados) — ver docs/ANALISE.md
@@ -132,31 +133,66 @@ var FORMATO_TEXTO   = 'General';   // o resto: sem formatação, para 0/1 contin
 
 /* ===================== ENDPOINTS ===================== */
 
-function doGet(e) {
-  // Modo ranking (folha de impressão): ?ranking=1&ano=2026&trimestre=3
-  if (e && e.parameter && e.parameter.ranking) {
-    var ano = Number(e.parameter.ano) || (new Date()).getFullYear();
-    var tri = Number(e.parameter.trimestre) || trimestreAtual_();
-    return json_(calcularRanking_(ano, tri));
+function doGet() {
+  try {
+    verificarCabecalhos_();
+    // Devolve tudo, para o app.
+    return json_(lerTudo_());
+  } catch (err) {
+    return json_({ ok: false, erro: String(err && err.message ? err.message : err) });
   }
-  // Modo padrão (app): devolve tudo.
-  return json_(lerTudo_());
 }
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  try {
+    lock.waitLock(30000);
+  } catch (errLock) {
+    // Outra sincronização (ou um reparo) está gravando. O app mostra esta mensagem e tenta de novo.
+    return json_({ ok: false, erro: 'A planilha está ocupada com outra sincronização. Tente de novo em instantes.' });
+  }
   try {
     CACHE_LOOKUP_ = {}; // zera cache de lookups para esta execução
+    verificarCabecalhos_();
     var body = JSON.parse(e.postData.contents);
     Object.keys(SCHEMA).forEach(function (name) {
       if (body && Array.isArray(body[name])) upsertAba_(name, body[name]);
     });
     return json_({ ok: true, dados: lerTudo_() });
   } catch (err) {
-    return json_({ ok: false, erro: String(err) });
+    return json_({ ok: false, erro: String(err && err.message ? err.message : err) });
   } finally {
     lock.releaseLock();
+  }
+}
+
+/** Compara títulos sem se importar com espaço sobrando, caixa ou acento decomposto. */
+function normalizarTitulo_(t) {
+  var s = String(t === undefined || t === null ? '' : t).replace(/\s+/g, ' ').trim().toLowerCase();
+  return s.normalize ? s.normalize('NFC') : s;
+}
+
+/**
+ * Confere, ANTES de ler ou gravar, se os títulos de cada aba existente estão onde o app espera.
+ * Lança um erro em português, que o app mostra, sem tocar em nada.
+ */
+function verificarCabecalhos_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var problemas = [];
+  Object.keys(SCHEMA).forEach(function (name) {
+    var sh = ss.getSheetByName(name);
+    if (!sh || sh.getLastRow() < 1) return;               // aba nova: o script cria o cabeçalho
+    var def = SCHEMA[name];
+    var cab = sh.getRange(1, 1, 1, def.titulos.length).getValues()[0];
+    for (var i = 0; i < def.titulos.length; i++) {
+      if (normalizarTitulo_(cab[i]) !== normalizarTitulo_(def.titulos[i])) {
+        problemas.push('aba "' + name + '", coluna ' + (i + 1) + ': esperava "' + def.titulos[i] + '"');
+        break;
+      }
+    }
+  });
+  if (problemas.length) {
+    throw new Error('Planilha com colunas fora do lugar (' + problemas.join('; ') + '). Nada foi lido nem gravado. Avise quem cuida do sistema.');
   }
 }
 
@@ -218,10 +254,7 @@ function upsertAba_(name, registros) {
       var v = reg[c];
       if (v === undefined || v === null) return '';
       if (typeof v === 'boolean') return v ? 1 : 0;
-      if (def.datas.hasOwnProperty(c)) {
-        var n = Number(v);
-        return n > 0 ? new Date(n) : '';
-      }
+      if (def.datas.hasOwnProperty(c)) return paraCelulaData_(v);
       return v;
     });
     var incoming = Number(reg.updatedAt) || 0;
@@ -230,7 +263,15 @@ function upsertAba_(name, registros) {
       var atualU = matriz[idx][idxUpd];
       if (atualU instanceof Date) atualU = atualU.getTime();
       // Estritamente maior, igual ao critério do app. Ver MUDANÇAS DA V2, item 2.
-      if (incoming > (Number(atualU) || 0)) { matriz[idx] = linhaArr; mudou = true; }
+      if (incoming > (Number(atualU) || 0)) {
+        // Campo AUSENTE no que o aparelho mandou (aparelho em versão antiga, por exemplo) é
+        // falta de informação, não "apague isto": a célula que já está na planilha é mantida.
+        // Valor nulo explícito continua esvaziando a célula de propósito.
+        cols.forEach(function (c, k) {
+          if (reg[c] === undefined) linhaArr[k] = matriz[idx][k];
+        });
+        matriz[idx] = linhaArr; mudou = true;
+      }
     } else {
       mapa[reg.uid] = matriz.length;
       matriz.push(linhaArr);
@@ -255,6 +296,25 @@ function upsertAba_(name, registros) {
 
   aplicarFormatoData_(sh, name);
   preencherApoio_(sh, name);
+}
+
+/* ===================== DATAS ===================== */
+
+/** 1900-01-01 em ms: antes disso o Sheets não representa a data de forma confiável. */
+var DATA_MINIMA_ = -2208988800000;
+
+/**
+ * Milissegundos (como o app envia) -> o que vai na célula de data: um Date, ou '' se não há data.
+ *
+ * Aceita valores NEGATIVOS: quem nasceu antes de 1970 tem a data em ms abaixo de zero, e o teste
+ * antigo `n > 0` a apagava da planilha. Só são "sem data": vazio, zero (como no app), texto que
+ * não é número e datas anteriores a 1900.
+ */
+function paraCelulaData_(v) {
+  if (v === '' || v === null || v === undefined) return '';
+  var n = Number(v);
+  if (!isFinite(n) || n === 0 || n < DATA_MINIMA_) return '';
+  return new Date(n);
 }
 
 /* ===================== ABA + CABEÇALHO ===================== */
@@ -392,242 +452,4 @@ function preencherApoio_(sh, name) {
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
-}
-
-/* ===================== SETUP / RESET / MIGRAÇÃO ===================== */
-
-function RESETAR_E_CONFIGURAR() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  Object.keys(SCHEMA).forEach(function (name) {
-    var sh = ss.getSheetByName(name);
-    if (sh) ss.deleteSheet(sh);
-    sh = ss.insertSheet(name);
-    escreverCabecalho_(sh, name);
-  });
-  ss.toast('Abas recriadas. Publique e sincronize o app.', 'EBD Sync', 6);
-}
-
-/**
- * Migração para o esquema atual. Rodar UMA vez após colar este código.
- *
- * - Arquiva as abas que saíram do esquema (finanças e revistas antigas).
- * - Reescreve os cabeçalhos.
- * - Converte `updatedAt` de célula de data para número puro.
- * - Limpa a formatação de data das colunas que não são data, e reaplica as
- *   colunas de apoio.
- */
-function MIGRAR_PARA_V3() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-
-  // Abas que saíram do app. Renomeadas em vez de apagadas: se você ainda quiser
-  // consultar o histórico de finanças ou de entregas de revista, ele continua aí —
-  // o script simplesmente para de tocar nelas.
-  ['financeiro', 'revistasPrecos', 'revistasEntregas'].forEach(function (nome) {
-    var sh = ss.getSheetByName(nome);
-    if (sh) sh.setName(nome + ' (arquivada)');
-  });
-
-  Object.keys(SCHEMA).forEach(function (name) {
-    var sh = aba_(name);
-    escreverCabecalho_(sh, name);
-
-    var def = SCHEMA[name];
-    var lastRow = sh.getLastRow();
-    if (lastRow < 2) { preencherApoio_(sh, name); return; }
-
-    var colUpd = def.campos.indexOf('updatedAt') + 1;
-
-    // Tira a formatação de data das colunas que NÃO são data, antes de qualquer
-    // leitura. Enquanto o formato estiver lá, getValues() devolve Date no lugar do
-    // 0/1 guardado — foi o que quebrou a coluna `especial` em `alunos`. Sem o
-    // formato, o valor volta a ser lido como número, sem precisar converter nada.
-    //
-    // As colunas que de fato guardam data (e o updatedAt, ainda em formato de data
-    // neste ponto) ficam de fora: limpar o formato delas faria getValues() devolver
-    // o serial de dias do Sheets, e a conversão logo abaixo interpretaria esse
-    // número como milissegundos — jogando toda data para 1970.
-    for (var c = 1; c <= def.campos.length; c++) {
-      var campo = def.campos[c - 1];
-      if (def.datas.hasOwnProperty(campo) || c === colUpd) continue;
-      sh.getRange(2, c, lastRow - 1, 1).setNumberFormat(FORMATO_TEXTO);
-    }
-    SpreadsheetApp.flush();
-    if (colUpd > 0) {
-      var rng = sh.getRange(2, colUpd, lastRow - 1, 1);
-      var novos = rng.getValues().map(function (row) {
-        var v = row[0];
-        if (v instanceof Date) return [v.getTime()];
-        var n = Number(v);
-        return [n > 0 ? n : ''];
-      });
-      rng.setValues(novos);
-    }
-
-    // Garante que os campos que SÃO data continuem como Date de verdade.
-    Object.keys(def.datas).forEach(function (campo) {
-      var col = def.campos.indexOf(campo) + 1;
-      if (col < 1) return;
-      var r = sh.getRange(2, col, lastRow - 1, 1);
-      var vals = r.getValues().map(function (row) {
-        var v = row[0];
-        if (v instanceof Date) return [v];
-        var n = Number(v);
-        return n > 0 ? [new Date(n)] : [''];
-      });
-      r.setValues(vals);
-    });
-
-    aplicarFormatoData_(sh, name);
-    preencherApoio_(sh, name);
-  });
-
-  ss.toast('Migração concluída. Abas de finanças e revistas antigas foram arquivadas.', 'EBD Sync', 6);
-}
-
-/**
- * Migração para o esquema com contribuições dos professores. Rodar UMA vez.
- *
- * - `alunos` ganha a coluna "Professor" antes de "Atualizado em". Inserir no lugar
- *   certo é obrigatório: as abas são lidas por POSIÇÃO de coluna, e uma coluna a
- *   mais no fim faria `updatedAt` e `deleted` serem lidos deslocados.
- * - `contribuicoes` é criada vazia, com cabeçalho.
- *
- * É seguro rodar de novo: se a coluna já estiver lá, nada acontece.
- */
-function MIGRAR_PARA_V4() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-
-  var sh = ss.getSheetByName('alunos');
-  if (sh) {
-    var col = SCHEMA.alunos.campos.indexOf('professor') + 1;
-    var titulo = SCHEMA.alunos.titulos[col - 1];
-    if (sh.getRange(1, col).getValue() !== titulo) {
-      sh.insertColumnBefore(col);
-      // 0 explícito, e não célula vazia: o app lê a coluna crua, e vazio numa
-      // planilha já migrada seria indistinguível de "o aparelho não enviou o campo".
-      var linhas = sh.getLastRow() - 1;
-      if (linhas > 0) {
-        sh.getRange(2, col, linhas, 1).setValue(0);
-        sh.getRange(2, col, linhas, 1).setNumberFormat(FORMATO_TEXTO);
-      }
-      escreverCabecalho_(sh, 'alunos');
-      preencherApoio_(sh, 'alunos');
-    }
-  }
-
-  aba_('contribuicoes');
-
-  ss.toast('Planilha pronta: coluna Professor e aba contribuicoes.', 'EBD Sync', 6);
-}
-
-/* ===================== RANKING PARA IMPRESSÃO ===================== */
-
-/** Trimestre atual (1..4) a partir do mês de hoje. */
-function trimestreAtual_() {
-  var m = (new Date()).getMonth(); // 0..11
-  return Math.floor(m / 3) + 1;
-}
-
-/** Início (inclusivo) e fim (exclusivo) do trimestre, em ms. */
-function faixaTrimestre_(ano, tri) {
-  var mesIni = (tri - 1) * 3;          // 0,3,6,9
-  var ini = new Date(ano, mesIni, 1).getTime();
-  var fim = new Date(ano, mesIni + 3, 1).getTime();
-  return { ini: ini, fim: fim };
-}
-
-/**
- * Calcula o ranking do trimestre.
- * Retorna: { ano, trimestre, geradoEm, total, linhas:[{pos,nome,classe,pontos,faltas,especial}] }
- * Inclui TODOS os alunos ativos, mesmo com 0 pontos.
- *
- * Faltas são contadas POR DOMINGO, não por linha: quem consta na lista de
- * presença de mais de uma classe no mesmo dia (ex.: professor que também
- * aparece na classe que leciona) conta como presente se esteve presente em
- * QUALQUER uma delas.
- */
-function calcularRanking_(ano, tri) {
-  var faixa = faixaTrimestre_(ano, tri);
-
-  var classes   = lerAba_('classes');
-  var alunos    = lerAba_('alunos');
-  var pontos    = lerAba_('pontos');
-  var chamadas  = lerAba_('chamadas');
-  var presencas = lerAba_('presencas');
-
-  var nomeClasse = {};
-  classes.forEach(function (c) { if (nao_excluido_(c)) nomeClasse[c.uid] = c.nome; });
-
-  // Soma de pontos por aluno no período.
-  var pontosPorAluno = {};
-  pontos.forEach(function (p) {
-    if (!nao_excluido_(p)) return;
-    var d = Number(p.data) || 0;
-    if (d < faixa.ini || d >= faixa.fim) return;
-    pontosPorAluno[p.alunoUid] = (pontosPorAluno[p.alunoUid] || 0) + (Number(p.pontos) || 0);
-  });
-
-  // Mapa chamadaUid -> data (só chamadas do período).
-  var dataChamada = {};
-  chamadas.forEach(function (c) {
-    if (!nao_excluido_(c)) return;
-    var d = Number(c.data) || 0;
-    if (d >= faixa.ini && d < faixa.fim) dataChamada[c.uid] = d;
-  });
-
-  // Presença POR DIA: presente em qualquer chamada do dia = presente no dia.
-  var presencaPorDia = {}; // alunoUid -> { data(ms) -> true/false }
-  presencas.forEach(function (pr) {
-    if (!nao_excluido_(pr)) return;
-    var d = dataChamada[pr.chamadaUid];
-    if (!d) return;
-    var m = presencaPorDia[pr.alunoUid] || (presencaPorDia[pr.alunoUid] = {});
-    var presente = Number(pr.presente) === 1;
-    m[d] = m[d] === true ? true : presente; // qualquer presença no dia vence
-  });
-
-  // Faltas = dias em que a pessoa constava em alguma chamada e não veio a nenhuma.
-  var faltasPorAluno = {};
-  Object.keys(presencaPorDia).forEach(function (uid) {
-    var m = presencaPorDia[uid], f = 0;
-    Object.keys(m).forEach(function (d) { if (m[d] !== true) f++; });
-    faltasPorAluno[uid] = f;
-  });
-
-  // Monta linhas para TODOS os alunos ativos (mesmo com 0 pontos).
-  var linhas = [];
-  alunos.forEach(function (a) {
-    if (!nao_excluido_(a)) return;
-    if (Number(a.ativo) !== 1) return;
-    linhas.push({
-      nome: a.nome,
-      classe: nomeClasse[a.classeUid] || '',
-      pontos: pontosPorAluno[a.uid] || 0,
-      faltas: faltasPorAluno[a.uid] || 0,
-      especial: Number(a.especial) === 1
-    });
-  });
-
-  // Ordena: mais pontos primeiro; empate -> menos faltas; depois nome.
-  linhas.sort(function (x, y) {
-    if (y.pontos !== x.pontos) return y.pontos - x.pontos;
-    if (x.faltas !== y.faltas) return x.faltas - y.faltas;
-    return x.nome.localeCompare(y.nome);
-  });
-  linhas.forEach(function (l, i) { l.pos = i + 1; });
-
-  return {
-    ano: ano,
-    trimestre: tri,
-    geradoEm: (new Date()).getTime(),
-    total: linhas.length,
-    linhas: linhas
-  };
-}
-
-/** true se o registro NÃO está excluído (deleted != 1 e não é data). */
-function nao_excluido_(o) {
-  var d = o.deleted;
-  if (d instanceof Date) return true;   // data indevida => trata como não excluído
-  return Number(d) !== 1;
 }

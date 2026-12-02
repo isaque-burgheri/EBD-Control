@@ -22,7 +22,9 @@ import com.ebd.controle.data.Aluno
 import com.ebd.controle.data.formatarData
 import com.ebd.controle.ui.AlunosViewModel
 import com.ebd.controle.ui.components.DateField
+import com.ebd.controle.ui.components.ConfirmarAcao
 import com.ebd.controle.ui.components.Dropdown
+import com.ebd.controle.ui.components.realceChipColors
 
 private val CARGOS = listOf("Membro", "Professor", "Líder", "Visitante")
 
@@ -37,6 +39,7 @@ fun MembrosScreen() {
     var filtroIdx by remember { mutableStateOf(0) } // 0 = todas
     var mostrarForm by remember { mutableStateOf(false) }
     var editando by remember { mutableStateOf<Aluno?>(null) }
+    var excluir by remember { mutableStateOf<Aluno?>(null) }
 
     val opcoesFiltro = listOf("Todas as classes") + classes.map { it.nome }
     val classeFiltroId = if (filtroIdx == 0) null else classes.getOrNull(filtroIdx - 1)?.id
@@ -76,39 +79,54 @@ fun MembrosScreen() {
                         Modifier.fillMaxWidth().padding(vertical = 5.dp)
                             .clickable { editando = a; mostrarForm = true }
                     ) {
-                        ListItem(
-                            headlineContent = { Text(a.nome) },
-                            supportingContent = {
-                                val nasc = if (a.dataNascimento != null) "🎂 ${formatarData(a.dataNascimento)}" else ""
-                                Text(listOf(nomeClasse[a.classeId] ?: "", a.cargo, nasc)
-                                    .filter { it.isNotBlank() }.joinToString(" • "))
-                            },
-                            trailingContent = {
-                                val r = revistas[a.id]
-                                val tem = r?.temRevista == true
-                                val pago = r?.pago == true
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    FilterChip(
-                                        selected = tem,
-                                        onClick = { vm.marcarRevista(a.id, !tem, pago && tem) },
-                                        label = { Text("Revista") }
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    FilterChip(
-                                        selected = pago,
-                                        onClick = { vm.marcarRevista(a.id, tem, !pago) },
-                                        label = { Text("Pago") }
-                                    )
-                                    IconButton(onClick = { vm.deletar(a) }) {
-                                        Icon(Icons.Filled.Delete, contentDescription = "Excluir")
-                                    }
+                        val r = revistas[a.id]
+                        val tem = r?.temRevista == true
+                        val pago = r?.pago == true
+                        Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(a.nome, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                IconButton(onClick = { excluir = a }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Excluir ${a.nome}",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
-                        )
+                            val nasc = if (a.dataNascimento != null) "nasc. ${formatarData(a.dataNascimento)}" else ""
+                            Text(
+                                listOf(nomeClasse[a.classeId] ?: "", a.cargo, nasc)
+                                    .filter { it.isNotBlank() }.joinToString(" • "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(
+                                    selected = tem,
+                                    onClick = { vm.marcarRevista(a.id, !tem, pago && tem) },
+                                    label = { Text("Revista") },
+                                    colors = realceChipColors()
+                                )
+                                FilterChip(
+                                    selected = pago,
+                                    onClick = { vm.marcarRevista(a.id, tem, !pago) },
+                                    label = { Text("Pago") },
+                                    colors = realceChipColors()
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+
+    excluir?.let { a ->
+        ConfirmarAcao(
+            titulo = "Excluir ${a.nome}?",
+            texto = "A pessoa sai das listas e das próximas chamadas. O histórico de presenças e " +
+                "pontos dela fica guardado. Se ela só parou de vir, desative em vez de excluir.",
+            rotuloConfirmar = "Excluir",
+            onConfirmar = { excluir = null; vm.deletar(a) },
+            onCancelar = { excluir = null }
+        )
     }
 
     // `classes` vem de um Flow vivo: uma exclusão remota pode esvaziá-la com o

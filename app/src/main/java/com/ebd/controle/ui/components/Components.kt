@@ -3,6 +3,15 @@ package com.ebd.controle.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.ebd.controle.ui.theme.LocalAppBrushes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -13,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -35,11 +43,11 @@ private val RaioCard = 16.dp
  */
 @Composable
 fun realceSwitchColors(): SwitchColors {
-    val escuro = com.ebd.controle.ui.theme.LocalAppBrushes.current.escuro
-    // No escuro a "cápsula" verde-limão destoaria da paleta violeta — então o
-    // ON usa o índigo da marca noturna (trilho periwinkle + polegar tinta).
-    val trilho = if (escuro) MaterialTheme.colorScheme.primary else Realce
-    val polegar = if (escuro) MaterialTheme.colorScheme.onPrimary else RealceConteudo
+    // Ligado: no claro, trilho verde-floresta com polegar de papel (a sálvia clara quase some no
+    // papel); no escuro, trilho sálvia com polegar preto.
+    val escuro = LocalAppBrushes.current.escuro
+    val trilho = if (escuro) Realce else RealceConteudo
+    val polegar = if (escuro) RealceConteudo else Color(0xFFF6F2EA)
     return SwitchDefaults.colors(
         checkedThumbColor = polegar,
         checkedTrackColor = trilho,
@@ -193,12 +201,7 @@ fun BarChart(data: List<Pair<String, Float>>, accent: Color, modifier: Modifier 
                 val x = gap + i * (bw + gap)
                 val top = size.height - bottomPad - h
                 drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        0f to accent,
-                        1f to accent.copy(alpha = 0.6f),
-                        startY = top,
-                        endY = size.height
-                    ),
+                    color = accent,
                     topLeft = Offset(x, top),
                     size = Size(bw, h),
                     cornerRadius = raio
@@ -218,5 +221,98 @@ fun BarChart(data: List<Pair<String, Float>>, accent: Color, modifier: Modifier 
                 )
             }
         }
+    }
+}
+
+/**
+ * Marcação de um toque (P, B, R na chamada). Alvo de 48dp, preenchimento limão quando
+ * ligada e contorno sempre visível, para o estado não depender de um tom quase igual
+ * ao do fundo. [descricao] é o que o leitor de tela fala, com o nome da pessoa.
+ */
+@Composable
+fun MarcaToggle(letra: String, marcada: Boolean, descricao: String, onToggle: () -> Unit) {
+    val forma = RoundedCornerShape(14.dp)
+    val borda = when {
+        // `outline` ficava abaixo de 3:1 sobre o cartão, nos dois temas.
+        !marcada -> MaterialTheme.colorScheme.onSurfaceVariant
+        LocalAppBrushes.current.escuro -> Realce
+        else -> RealceConteudo
+    }
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(forma)
+            .background(if (marcada) Realce else Color.Transparent)
+            .border(if (marcada) 2.dp else 1.dp, borda, forma)
+            .toggleable(value = marcada, role = Role.Checkbox, onValueChange = { onToggle() })
+            .semantics { contentDescription = descricao },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            letra,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (marcada) RealceConteudo else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.clearAndSetSemantics { }
+        )
+    }
+}
+
+/**
+ * Confirmação de uma ação que apaga ou descarta. O botão de confirmar usa a cor de erro e
+ * o texto diz o QUE será apagado, com o nome — "Excluir?" sozinho não ajuda a quem tocou
+ * no ícone errado da linha ao lado.
+ */
+@Composable
+fun ConfirmarAcao(
+    titulo: String,
+    texto: String,
+    rotuloConfirmar: String,
+    onConfirmar: () -> Unit,
+    onCancelar: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        title = { Text(titulo) },
+        text = { Text(texto) },
+        confirmButton = {
+            TextButton(onClick = onConfirmar) { Text(rotuloConfirmar, color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } }
+    )
+}
+
+/** Aviso com um único botão, para quando a ação não pode ser feita. */
+@Composable
+fun AvisoSimples(titulo: String, texto: String, onFechar: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onFechar,
+        title = { Text(titulo) },
+        text = { Text(texto) },
+        confirmButton = { TextButton(onClick = onFechar) { Text("Entendi") } }
+    )
+}
+
+/** Chips de marcação com o mesmo "ligado" da marca: limão com texto preto. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun realceChipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = Realce,
+    selectedLabelColor = RealceConteudo
+)
+
+/**
+ * Abre a conversa do WhatsApp com o texto sugerido; quem toca em enviar é a pessoa.
+ * Telefone que não parece brasileiro, ou celular sem WhatsApp instalado, vira um aviso.
+ */
+fun abrirWhatsApp(ctx: android.content.Context, telefone: String, mensagem: String) {
+    val link = com.ebd.controle.data.linkWhatsApp(telefone, mensagem)
+    if (link == null) {
+        android.widget.Toast.makeText(ctx, "Telefone inválido ou ausente.", android.widget.Toast.LENGTH_LONG).show()
+        return
+    }
+    try {
+        ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link)))
+    } catch (e: android.content.ActivityNotFoundException) {
+        android.widget.Toast.makeText(ctx, "Não foi possível abrir o WhatsApp.", android.widget.Toast.LENGTH_LONG).show()
     }
 }

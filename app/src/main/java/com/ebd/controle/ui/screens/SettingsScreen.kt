@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.WarningAmber
@@ -22,6 +23,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -77,6 +82,30 @@ fun SettingsScreen(nav: NavController) {
             }
         }
 
+        // Lembrete de domingo
+        SettingsSection(title = "Lembrete", icon = Icons.Filled.Notifications) {
+            val lembrete by settingsVm.lembrete.collectAsStateWithLifecycle()
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text("Lembrar da chamada no domingo", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Um aviso às 10h20, só se alguma classe ainda não fez a chamada.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = lembrete,
+                    onCheckedChange = { settingsVm.setLembrete(it) },
+                    colors = com.ebd.controle.ui.components.realceSwitchColors()
+                )
+            }
+        }
+
         // Seção Dados
         SettingsSection(title = "Nuvem e Backup", icon = Icons.Filled.Storage) {
             val syncUrl by settingsVm.syncUrl.collectAsStateWithLifecycle()
@@ -91,13 +120,17 @@ fun SettingsScreen(nav: NavController) {
             // ViewModel, colar uma URL de ~90 caracteres enfileirava ~90 gravações em
             // disco, uma por tecla.
             var urlEditada by remember(syncUrl) { mutableStateOf(syncUrl) }
+            // A URL é um segredo: só aparece inteira enquanto se edita (ombro alheio, captura de tela).
+            var urlEmEdicao by remember { mutableStateOf(false) }
             OutlinedTextField(
                 value = urlEditada,
+                visualTransformation = if (urlEmEdicao) VisualTransformation.None else MascaraDaUrl,
                 onValueChange = { urlEditada = it },
                 label = { Text("URL do Google Apps Script") },
                 modifier = Modifier
                     .fillMaxWidth()
                     .onFocusChanged { foco ->
+                        urlEmEdicao = foco.isFocused
                         if (!foco.isFocused && urlEditada.trim() != syncUrl) {
                             settingsVm.setSyncUrl(urlEditada)
                         }
@@ -267,7 +300,7 @@ private fun SecaoZonaDePerigo(settingsVm: SettingsViewModel) {
                 Text(
                     "Isto vai apagar TODOS os dados deste celular e não tem como desfazer.\n\n" +
                         "Se quiser guardar uma cópia antes, cancele e use Backup → Exportar, " +
-                        "ou sincronize com a planilha."
+                        "ou use as cópias automáticas em Backup e dados."
                 )
             },
             confirmButton = {
@@ -338,4 +371,13 @@ fun SettingsItem(title: String, subtitle: String, onClick: () -> Unit) {
         }
         Icon(Icons.Filled.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** Troca o miolo da URL do script por pontos, sem mudar o tamanho do texto. */
+private val MascaraDaUrl = VisualTransformation { texto ->
+    val t = texto.text
+    val ini = t.indexOf("/s/").let { if (it < 0) -1 else it + 3 }
+    val fim = t.indexOf("/exec")
+    val mascarado = if (ini in 0 until fim) t.substring(0, ini) + "•".repeat(fim - ini) + t.substring(fim) else t
+    TransformedText(AnnotatedString(mascarado), OffsetMapping.Identity)
 }

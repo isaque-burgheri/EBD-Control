@@ -52,20 +52,16 @@ class SyncManager(
     private var jobPeriodico: Job? = null
     private var jobDebounce: Job? = null
 
-    /**
-     * Janela em que ignoramos as notificações de mudança do Room — elas são apenas
-     * o reflexo do que ACABAMOS de aplicar vindo da nuvem. Sem isso, aplicar dados
-     * remotos dispararia um novo sync (eco), e por aí vai.
-     */
-    @Volatile
-    private var fimJanelaRemota = 0L
-
     /** Registra o observador de mudanças do banco. Chamar uma única vez, no boot. */
     fun iniciar() {
         db.invalidationTracker.addObserver(
             object : InvalidationTracker.Observer(TABELAS) {
                 override fun onInvalidated(tables: Set<String>) {
-                    if (System.currentTimeMillis() < fimJanelaRemota) return
+                    // Não há "janela de eco": ignorar mudanças por alguns segundos descartava
+                    // também uma edição do usuário feita nesse intervalo, que só seria enviada
+                    // 15 min depois. Aplicar dados da nuvem pode, no máximo, causar UMA rodada
+                    // extra, que não aplica nada (só grava o que é estritamente mais novo) e,
+                    // portanto, não gera nova notificação: o ciclo termina sozinho.
                     if (!autoAtivo()) return
                     agendarPorMudanca()
                 }
@@ -110,6 +106,13 @@ class SyncManager(
         escopo.launch { sincronizar(manual = false) }
     }
 
+    /**
+     * Executa [bloco] com a sincronização parada: espera a rodada em andamento terminar e
+     * segura as próximas. Usado antes de apagar dados (restaurar, resetar), para que um
+     * envio não leve ao servidor um banco pela metade.
+     */
+    suspend fun <T> semSincronizar(bloco: suspend () -> T): T = trava.withLock { bloco() }
+
     /* --------------------- gatilho manual (botão) ----------------------- */
 
     /** "Sincronizar agora": força uma rodada imediata, mesmo com a automática desligada. */
@@ -131,11 +134,7 @@ class SyncManager(
         return@withLock try {
             val payload = repo.montarPayloadSync()
             val dados = SyncEngine.enviarEReceber(url, payload)
-
-            // Marca a janela de "eco" em volta da aplicação dos dados remotos.
-            fimJanelaRemota = System.currentTimeMillis() + JANELA_REMOTA_MS
             repo.aplicarSync(dados)
-            fimJanelaRemota = System.currentTimeMillis() + JANELA_REMOTA_MS
 
             val agora = System.currentTimeMillis()
             prefs.edit().putLong(PREF_ULTIMA, agora).apply()
@@ -157,11 +156,11 @@ class SyncManager(
 
         private const val INTERVALO_MS = 15 * 60_000L  // backstop a cada 15 min (app aberto)
         private const val DEBOUNCE_MS = 2_500L         // após uma alteração local
-        private const val JANELA_REMOTA_MS = 2_000L    // ignora o eco do que acabou de aplicar
 
-        private val TABELAS = arrayOf(
+        internal val TABELAS = arrayOf(
             "classes", "alunos", "chamadas", "presencas", "visitantes",
-            "criterios_pontuacao", "pontos_lancamentos", "revistas_alunos"
+            "criterios_pontuacao", "pontos_lancamentos", "revistas_alunos",
+            "contribuicoes_professores"
         )
     }
 }

@@ -33,7 +33,7 @@ android {
         minSdk = 26
         targetSdk = 35
         // Fonte única da versão. Mude só esta linha a cada APK distribuído.
-        val versao = "3.6"
+        val versao = "3.8"
 
         // versionName é o que o humano lê; versionCode é o inteiro que o Android usa
         // para reconhecer atualização e precisa sempre crescer. Calcular um a partir do
@@ -72,6 +72,10 @@ android {
             )
         }
     }
+    testOptions {
+        // O Robolectric precisa dos recursos do app para rodar Room e org.json no PC.
+        unitTests.isIncludeAndroidResources = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -87,7 +91,17 @@ android {
     }
 }
 
+// Guarda o esquema do Room de cada versão em app/schemas/, para os próximos testes
+// de migração partirem do esquema real.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core:1.6.1")
+
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
@@ -116,8 +130,6 @@ dependencies {
     // nunca foram usados.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
-    // Sincronização automática (agendamento em segundo plano + ciclo de vida do app)
-    implementation("androidx.work:work-runtime-ktx:2.11.2")
     implementation("androidx.lifecycle:lifecycle-process:2.8.6")
 
     debugImplementation("androidx.compose.ui:ui-tooling")

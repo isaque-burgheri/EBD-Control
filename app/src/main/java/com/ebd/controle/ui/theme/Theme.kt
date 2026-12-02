@@ -11,6 +11,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -76,76 +77,81 @@ val PlayfairFamily = FontFamily(
  *  Nada de azul. Nada de preto frio/digital — o preto é quente (#1A1615).
  * ===================================================================== */
 private val PretoCS      = Color(0xFF1A1615) // preto quente — fundo dominante
-private val Lima         = Color(0xFFDBFFA5) // verde-limão — A cor da marca
-private val LimaClara    = Color(0xFFDFFFAE) // variação do acento
+private val Lima         = Color(0xFFD9E4DC) // sálvia clara: preenchimento de destaque no tema claro
+private val LimaClara    = Color(0xFFE6EEE8) // variação ainda mais suave
+private val SalviaEscuro = Color(0xFFA9C98A) // sálvia: acento do tema escuro (antes, o limão)
 private val Branco        = Color(0xFFFFFFFF)
-private val Papel        = Color(0xFFFCF8EC) // off-white "papel"
+private val Papel        = Color(0xFFF6F2EA) // papel da marca: fundo do tema claro
+private val PapelAlto    = Color(0xFFFFFCF5) // cartão: um tom acima do papel
 private val Floresta     = Color(0xFF0F352B) // verde escuríssimo institucional
 private val Petroleo     = Color(0xFF243833) // verde-petróleo editorial
 private val Musgo        = Color(0xFF274E13) // verde-musgo: destaque legível no claro
-private val Grafite      = Color(0xFF666666) // texto de apoio / metadados
+private val Grafite      = Color(0xFF5E5850) // texto de apoio / metadados
 private val CinzaClaro   = Color(0xFFEFEFEF)
 
-// neutros do tema CLARO (intocados — o claro continua lindo como está)
-private val PapelClaroSurfVar  = Color(0xFFF4F0E7)
-private val LinhaClaro         = Color(0xFFE4DFD4)
-
 /* ---------------------------------------------------------------------
- * PALETA NOTURNA "TINTA-VIOLETA" (veredito do campeonato de design)
- *  Fusão dos dois finalistas:
- *   • Do TRADO (ref. 1): a riqueza joia — fundo tinta profunda com toque
- *     violeta e um acento periwinkle/índigo vibrante nos momentos de ação
- *     (botões, pílula de navegação). Dá o "premium".
- *   • Do app de eventos (ref. 2): a calma sofisticada — superfícies
- *     carvão-neutras e um lilás suave e MUITO legível para ícones, números
- *     e metadados. Dá o "contemplativo" que combina com a serifa Playfair.
- *  Resultado: zero verde dominante. O lilás vira a voz; o índigo vira a ação.
+ * PALETA NOTURNA "PRETO QUENTE"
+ *  Antes era tinta-violeta com índigo/lilás em tudo — o sinal clássico de
+ *  UI "feita com IA". Agora o escuro segue a mesma voz do claro: neutros
+ *  quentes (o preto da marca, #1A1615, com leve tom de papel queimado) e o
+ *  verde-limão como ÚNICO acento. A cor mora no conteúdo; o cromo fica quieto.
  * ------------------------------------------------------------------- */
-private val TintaFundo     = Color(0xFF15131C) // tinta quase-preta, leve véu violeta
-private val SuperficieEsc      = Color(0xFF1F1B2A) // card carvão-violeta (joia, do TRADO)
-private val SuperficieEscVar   = Color(0xFF272234) // variação um tom acima
-private val LinhaEsc           = Color(0xFF352F47) // linha fina violeta-cinza (sem peso)
-private val BrancoLunar        = Color(0xFFECE9F3) // near-white com toque frio (texto)
-private val CinzaLilasEsc      = Color(0xFFA9A2BC) // lilás-cinza para metadados/labels
+private val TintaFundo     = PretoCS           // preto quente da marca: fundo dominante
+private val SuperficieEsc      = Color(0xFF231E1C) // card
+private val SuperficieEscVar   = Color(0xFF2E2826) // um tom acima
+private val LinhaEsc           = Color(0xFF3D3633) // linha fina, sem peso
+private val BrancoLunar        = Color(0xFFF1ECE2) // texto: papel, não branco puro
+private val CinzaLilasEsc      = Color(0xFFA8A194) // metadados/labels (cinza areia)
 
-// família roxa
-private val Periwinkle     = Color(0xFF8E8AFF) // índigo claro — AÇÃO (texto e fill)
-private val PeriwinkleInk  = Color(0xFF16132A) // tinta para conteúdo sobre o periwinkle
-private val IndigoProfundo = Color(0xFF362C6E) // índigo joia — pílula/realce de fundo
-private val LavandaSuave   = Color(0xFFC6B6EC) // lilás suave — acento sereno (do ref. 2)
-private val LavandaClara   = Color(0xFFD9CEFF) // lilás claro — texto sobre fundos roxos
-private val VioletaContainer = Color(0xFF2A2440) // fundo de card destacado (visitantes)
-private val MintSereno     = Color(0xFF86E0C2) // verde-menta discreto — só sinal POSITIVO
-private val LavandaNeutra  = Color(0xFFB7A6EA) // acento informativo (ex-"Azul")
+// acentos do escuro: limão da marca + areia como apoio
+private val Periwinkle     = SalviaEscuro          // AÇÃO (texto e fill): a sálvia
+private val PeriwinkleInk  = PretoCS               // conteúdo sobre o limão
+private val IndigoProfundo = Color(0xFF2A3A2F)    // verde escuro — pílula/realce
+private val LavandaSuave   = Color(0xFFD9D0BC)    // areia — acento sereno
+private val LavandaClara   = Color(0xFFC9E0B0)    // sálvia clara — texto sobre o verde escuro
+private val VioletaContainer = Color(0xFF26231F)  // card de destaque (visitantes)
+private val MintSereno     = Color(0xFFB6D79B)    // verde-folha — só sinal POSITIVO
+private val LavandaNeutra  = Color(0xFFCFC6B2)    // acento informativo (areia)
 
 // estados (a marca evita vermelho, então usamos um tijolo quente e discreto)
 private val TijoloClaro  = Color(0xFFB5472F)
 private val TerracotaEsc = Color(0xFFE0A08C)
 
-/* ---- Tema CLARO: branco editorial, preto quente como ação, limão só fill ---- */
+/* ---- Tema CLARO: papel, preto quente como ação, limão só como preenchimento ----
+ * Todos os `surfaceContainer*` são definidos: sem eles, cartões, diálogos e menus
+ * caem nos tons padrão do Material, que puxam para o lilás. */
 private val LightColors = lightColorScheme(
     primary = PretoCS,
-    onPrimary = Branco,
-    primaryContainer = Lima,                 // FAB = "cápsula" verde-limão...
-    onPrimaryContainer = PretoCS,            // ...com ícone preto (CTA da marca)
+    onPrimary = Papel,
+    primaryContainer = Lima,
+    onPrimaryContainer = Floresta,
     secondary = Petroleo,
     onSecondary = Branco,
-    secondaryContainer = Color(0xFFEDE7D8),  // papel quente
+    secondaryContainer = Color(0xFFEBE5D8),
     onSecondaryContainer = PretoCS,
     tertiary = Musgo,
     onTertiary = Branco,
     tertiaryContainer = LimaClara,
     onTertiaryContainer = PretoCS,
-    background = Branco,
+    background = Papel,
     onBackground = PretoCS,
-    surface = Branco,
+    surface = PapelAlto,
     onSurface = PretoCS,
-    surfaceVariant = PapelClaroSurfVar,
+    surfaceVariant = Color(0xFFEDE8DD),
     onSurfaceVariant = Grafite,
+    surfaceDim = Color(0xFFE5DFD2),
+    surfaceBright = PapelAlto,
+    surfaceContainerLowest = PapelAlto,
+    surfaceContainerLow = PapelAlto,
+    surfaceContainer = Color(0xFFF1ECE1),
+    surfaceContainerHigh = Color(0xFFEDE8DD),
+    surfaceContainerHighest = Color(0xFFE8E2D5),
     surfaceTint = PretoCS,
-    outline = LinhaClaro,
-    outlineVariant = CinzaClaro,
-    inversePrimary = Lima,
+    inverseSurface = PretoCS,
+    inverseOnSurface = Papel,
+    inversePrimary = SalviaEscuro,
+    outline = Color(0xFF8C857A),
+    outlineVariant = Color(0xFFDDD6C8),
     scrim = PretoCS,
     error = TijoloClaro,
     onError = Branco,
@@ -153,19 +159,19 @@ private val LightColors = lightColorScheme(
     onErrorContainer = Color(0xFF5A1B12)
 )
 
-/* ---- Tema ESCURO: tinta-violeta, índigo como ação, lilás como voz ---- */
+/* ---- Tema ESCURO: preto quente, limão como ação, areia como voz ---- */
 private val DarkColors = darkColorScheme(
-    primary = Periwinkle,                    // botões/seleção índigo claro...
-    onPrimary = PeriwinkleInk,               // ...com conteúdo tinta
-    primaryContainer = IndigoProfundo,       // pílula de nav = índigo joia
-    onPrimaryContainer = LavandaClara,       // ícone/texto lilás claro na pílula
+    primary = Periwinkle,                    // botões/seleção em limão...
+    onPrimary = PeriwinkleInk,               // ...com conteúdo preto
+    primaryContainer = IndigoProfundo,       // pílula de nav = oliva escuro
+    onPrimaryContainer = LavandaClara,       // ícone/texto limão pálido na pílula
     secondary = LavandaSuave,
     onSecondary = PeriwinkleInk,
     secondaryContainer = VioletaContainer,   // card de destaque (visitantes)
     onSecondaryContainer = LavandaClara,
     tertiary = LavandaSuave,
     onTertiary = PeriwinkleInk,
-    tertiaryContainer = Color(0xFF332B4C),
+    tertiaryContainer = Color(0xFF34301F),
     onTertiaryContainer = LavandaClara,
     background = TintaFundo,
     onBackground = BrancoLunar,
@@ -174,8 +180,17 @@ private val DarkColors = darkColorScheme(
     surfaceVariant = SuperficieEscVar,
     onSurfaceVariant = CinzaLilasEsc,
     surfaceTint = Periwinkle,
-    outline = LinhaEsc,
-    outlineVariant = SuperficieEscVar,
+    surfaceDim = TintaFundo,
+    surfaceBright = Color(0xFF3A3330),
+    surfaceContainerLowest = Color(0xFF151211),
+    surfaceContainerLow = SuperficieEsc,
+    surfaceContainer = Color(0xFF272220),
+    surfaceContainerHigh = SuperficieEscVar,
+    surfaceContainerHighest = Color(0xFF38312E),
+    inverseSurface = BrancoLunar,
+    inverseOnSurface = PretoCS,
+    outline = Color(0xFF7D746C),
+    outlineVariant = LinhaEsc,
     inversePrimary = IndigoProfundo,
     scrim = Color.Black,
     error = TerracotaEsc,
@@ -192,43 +207,35 @@ private val DarkColors = darkColorScheme(
  *  No claro usamos verdes escuros legíveis sobre branco; no escuro o limão
  *  pode aparecer como número/heroi porque tem ótimo contraste.
  * ===================================================================== */
-val Azul: Color   // acento neutro/informativo (verde-petróleo no claro; lilás no escuro)
+val Azul: Color   // acento neutro/informativo (verde-petróleo no claro; areia no escuro)
     @Composable @ReadOnlyComposable get() =
         if (LocalAppBrushes.current.escuro) LavandaNeutra else Petroleo
-val Verde: Color  // positivo (musgo legível no claro; menta serena no escuro)
+val Verde: Color  // positivo (musgo legível no claro; verde-folha no escuro)
     @Composable @ReadOnlyComposable get() =
         if (LocalAppBrushes.current.escuro) MintSereno else Musgo
 val Vermelho: Color // negativo/erro, em tom quente alinhado à paleta
     @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.error
 
-/** Verde-limão puro da marca — preenchimento de destaque (pílula, toggle,
- *  "marca-texto" atrás de uma palavra). Use sempre com conteúdo PRETO em cima. */
-val Realce: Color get() = Lima
-val RealceConteudo: Color get() = PretoCS
+/** Cor de destaque da marca — preenchimento de pílula, marcação, chip e texto sobre o bloco
+ *  escuro. Sálvia clara no tema claro, sálvia média no escuro. Use sempre com [RealceConteudo]. */
+val Realce: Color
+    @Composable @ReadOnlyComposable get() = if (LocalAppBrushes.current.escuro) SalviaEscuro else Lima
 
-/* Gradiente de fundo — quase chapado, no espírito editorial da marca
- * (a marca prefere fundos planos; o leve degradê só dá profundidade sutil). */
+/** Conteúdo sobre [Realce]: verde-floresta no claro, preto quente no escuro. No claro, é também
+ *  a cor do bloco de destaque do Início. */
+val RealceConteudo: Color
+    @Composable @ReadOnlyComposable get() = if (LocalAppBrushes.current.escuro) PretoCS else Floresta
+
+/* Fundo chapado: a marca não usa degradê. */
 data class AppBrushes(val fundo: Brush, val escuro: Boolean)
 
 val LocalAppBrushes = staticCompositionLocalOf {
-    AppBrushes(Brush.verticalGradient(listOf(Branco, Branco)), false)
+    AppBrushes(SolidColor(Papel), false)
 }
 
-private fun brushesClaro() = AppBrushes(
-    fundo = Brush.verticalGradient(
-        0f to Branco,
-        1f to Color(0xFFFBF9F3) // levíssimo "papel" no rodapé
-    ),
-    escuro = false
-)
+private fun brushesClaro() = AppBrushes(fundo = SolidColor(Papel), escuro = false)
 
-private fun brushesEscuro() = AppBrushes(
-    fundo = Brush.verticalGradient(
-        0f to Color(0xFF1A1726), // tinta-violeta no topo
-        1f to Color(0xFF121019)  // mais fechada e profunda no rodapé
-    ),
-    escuro = true
-)
+private fun brushesEscuro() = AppBrushes(fundo = SolidColor(TintaFundo), escuro = true)
 
 /* =====================================================================
  * TIPOGRAFIA

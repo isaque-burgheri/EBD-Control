@@ -9,6 +9,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 
 class Repository(private val db: AppDatabase) {
     private val classeDao = db.classeDao()
@@ -22,7 +23,36 @@ class Repository(private val db: AppDatabase) {
     private val contribuicaoDao = db.contribuicaoDao()
 
     private fun novoUid() = UUID.randomUUID().toString()
-    private fun agora() = System.currentTimeMillis()
+
+    /**
+     * Carimbo de alteração (`updatedAt`), sempre ESTRITAMENTE crescente neste aparelho. A planilha
+     * só aceita o que é maior que o que ela já tem; com o relógio puro, duas edições no mesmo
+     * milissegundo, ou um relógio acertado para trás, fariam a edição mais nova ser descartada.
+     */
+    private val ultimoCarimbo = AtomicLong(0L)
+    private fun agora(): Long {
+        val relogio = System.currentTimeMillis()
+        return ultimoCarimbo.updateAndGet { maxOf(relogio, it + 1) }
+    }
+
+    /**
+     * Garante que os próximos carimbos passem do maior que já existe no banco (inclusive o que
+     * veio de outro celular com relógio adiantado). Chamar uma vez ao abrir o app.
+     */
+    suspend fun semearCarimbo() {
+        val maior = maxOf(
+            classeDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
+            alunoDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
+            chamadaDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
+            presencaDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
+            revistaAlunoDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
+            criterioDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
+            pontoDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
+            visitanteDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
+            contribuicaoDao.todasIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L
+        )
+        ultimoCarimbo.updateAndGet { maxOf(it, maior) }
+    }
 
     // ---------------- Classes ----------------
     val classes = classeDao.observarTodas()
@@ -32,7 +62,19 @@ class Repository(private val db: AppDatabase) {
         return if (c.id == 0L) classeDao.inserir(c.copy(uid = c.uid ?: novoUid(), updatedAt = t, deleted = false))
         else { classeDao.atualizar(c.copy(uid = c.uid ?: novoUid(), updatedAt = t)); c.id }
     }
-    suspend fun deletarClasse(c: Classe) { classeDao.atualizar(c.copy(deleted = true, updatedAt = agora())) }
+    /** Quantos membros (ativos ou não) ainda pertencem à classe. */
+    suspend fun membrosDaClasse(classeId: Long): Int = alunoDao.contarDaClasse(classeId)
+
+    /**
+     * Exclui a classe só se ela estiver vazia. Com membros dentro, eles ficariam órfãos,
+     * e editar um deles passaria a movê-lo em silêncio para a primeira classe da lista.
+     * Devolve `false` sem alterar nada quando ainda há membros.
+     */
+    suspend fun deletarClasse(c: Classe): Boolean {
+        if (membrosDaClasse(c.id) > 0) return false
+        classeDao.atualizar(c.copy(deleted = true, updatedAt = agora()))
+        return true
+    }
 
     // ---------------- Alunos ----------------
     val alunos = alunoDao.observarTodos()
@@ -48,6 +90,7 @@ class Repository(private val db: AppDatabase) {
 
     // ---------------- Chamadas / presenças ----------------
     val chamadas = chamadaDao.observarTodas()
+    val presencas = presencaDao.observarTodas()
     suspend fun chamadasDaClasse(classeId: Long) = chamadaDao.listarPorClasse(classeId)
     suspend fun ultimaChamada() = chamadaDao.ultima()
     suspend fun presencasDaChamada(chamadaId: Long) = presencaDao.listarPorChamada(chamadaId)
@@ -67,15 +110,91 @@ class Repository(private val db: AppDatabase) {
     suspend fun inserirPresencas(lista: List<Presenca>) =
         presencaDao.inserirVarias(lista.map { it.copy(uid = it.uid ?: novoUid(), updatedAt = agora(), deleted = false) })
 
-    suspend fun salvarChamada(chamada: Chamada, presencas: List<Presenca>): Long {
+    /**
+     * Grava a chamada, as presenças e os visitantes do dia numa transação só: ou entra
+     * tudo, ou nada. Sem isso, uma falha no meio deixava a chamada gravada sem as
+     * presenças, ou o contrário, e o professor achava que tinha salvado.
+     */
+    suspend fun salvarChamadaCompleta(
+        chamada: Chamada, presencas: List<Presenca>, visitantes: List<Visitante>,
+        alunosAlterados: Set<Long>? = null, licaoEditada: Boolean = true, ofertaEditada: Boolean = true
+    ): Long = db.withTransaction {
+        val classeUid = classeDao.porId(chamada.classeId)?.uid ?: ""
+        // Homônimos no MESMO salvamento ganham sufixo (#2, #3...) na ordem da lista, que é
+        // estável se o mesmo salvamento se repetir. Homônimos em salvamentos diferentes, no
+        // mesmo dia e classe, são tratados como a mesma pessoa.
+        val vistos = HashMap<String, Int>()
+        visitantes.forEach { v ->
+            val base = "visitante:$classeUid:${v.data}:${v.nome.trim().lowercase()}"
+            val n = (vistos[base] ?: 0) + 1
+            vistos[base] = n
+            val uid = if (n == 1) base else "$base#$n"
+            // uid determinístico: salvar de novo, ou o mesmo visitante lançado em outro
+            // celular, atualiza a mesma linha em vez de duplicar.
+            val existente = visitanteDao.porUid(uid)
+            when {
+                existente == null -> salvarVisitante(v.copy(uid = uid))
+                existente.deleted == true ->
+                    salvarVisitante(existente.copy(nome = v.nome, telefone = v.telefone, deleted = false))
+                existente.telefone.isBlank() && v.telefone.isNotBlank() ->
+                    salvarVisitante(existente.copy(telefone = v.telefone))
+            }
+        }
+        // O contador da chamada vem das linhas: somar "o que já havia + os novos" repetia a
+        // conta toda vez que o mesmo salvamento se repetia. Chamada antiga, com contador mas
+        // sem linhas, mantém o contador: não há como recontar.
+        val (ini, fim) = chamada.data.intervaloDoDiaUtc()
+        val doDia = visitanteDao.contarDoDia(chamada.classeId, ini, fim)
+        salvarChamada(
+            chamada.copy(visitantes = if (doDia == 0) chamada.visitantes else doDia),
+            presencas, alunosAlterados, licaoEditada, ofertaEditada
+        )
+    }
+
+    /**
+     * [alunosAlterados], [licaoEditada] e [ofertaEditada] existem porque a tela guarda uma FOTO
+     * do banco de quando abriu. Se outro celular mexeu na mesma chamada nesse intervalo, gravar
+     * a foto por cima apagaria o trabalho dele. Então, numa chamada que já existe:
+     *  - presença de quem a pessoa NÃO tocou não é gravada (vale o que está no banco agora);
+     *  - lição e oferta, cada uma por si, só mudam se a pessoa editou aquele campo.
+     * `null` / `true` mantêm o comportamento antigo: grava tudo o que for diferente.
+     */
+    suspend fun salvarChamada(
+        chamada: Chamada, presencas: List<Presenca>,
+        alunosAlterados: Set<Long>? = null, licaoEditada: Boolean = true, ofertaEditada: Boolean = true
+    ): Long = db.withTransaction {
         val t = agora()
         val (ini, fim) = chamada.data.intervaloDoDiaUtc()
         val existente = chamadaDao.buscarNoDia(chamada.classeId, ini, fim)
-        val chamadaUid = existente?.uid ?: chamada.uid ?: novoUid()
+        // uid determinístico (classe + dia) para chamada NOVA: dois celulares offline que abrem o
+        // mesmo domingo chegam ao mesmo uid e a planilha os junta, em vez de criar duas chamadas
+        // (e presenças em dobro). Chamada que já existe mantém o uid que tem.
+        val classeUid = classeDao.porId(chamada.classeId)?.uid.orEmpty()
+        val uidDoDia = if (classeUid.isBlank()) null else "chamada:$classeUid:$ini"
+        val chamadaUid = existente?.uid ?: chamada.uid ?: uidDoDia ?: novoUid()
+        // Chamada excluída do mesmo dia: a linha é reaproveitada (o uid é único), não recriada.
+        val excluida = if (existente == null) chamadaDao.porUid(chamadaUid) else null
+        val chamada = if (existente != null) {
+            chamada.copy(
+                licao = if (licaoEditada) chamada.licao else existente.licao,
+                oferta = if (ofertaEditada) chamada.oferta else existente.oferta
+            )
+        } else chamada
         val cid: Long = if (existente == null) {
-            chamadaDao.inserir(chamada.copy(uid = chamadaUid, updatedAt = t, deleted = false))
+            if (excluida == null) chamadaDao.inserir(chamada.copy(uid = chamadaUid, updatedAt = t, deleted = false))
+            else {
+                chamadaDao.atualizar(chamada.copy(id = excluida.id, uid = chamadaUid, updatedAt = t, deleted = false))
+                excluida.id
+            }
         } else {
-            chamadaDao.atualizar(chamada.copy(id = existente.id, uid = chamadaUid, updatedAt = t, deleted = false))
+            // Só grava o que mudou: linha não tocada não ganha carimbo novo e não volta a
+            // viajar para a planilha (CLAUDE.md, "Telas que acumulam antes de gravar").
+            val mudou = existente.classeId != chamada.classeId || existente.data != chamada.data ||
+                existente.licao != chamada.licao || existente.oferta != chamada.oferta ||
+                existente.visitantes != chamada.visitantes || existente.deleted == true
+            if (mudou) {
+                chamadaDao.atualizar(chamada.copy(id = existente.id, uid = chamadaUid, updatedAt = t, deleted = false))
+            }
             existente.id
         }
 
@@ -84,14 +203,19 @@ class Repository(private val db: AppDatabase) {
             val alunoUid = alunoDao.porId(p.alunoId)?.uid ?: continue
             val puid = "$chamadaUid:$alunoUid"
             val ex = presencaDao.porUid(puid)
+            // Linha que já existe e que a pessoa não tocou: vale o banco, não a foto da tela.
+            // (Presença excluída não conta como "o que está no banco": a chamada foi refeita.)
+            if (ex != null && ex.deleted != true && alunosAlterados != null && p.alunoId !in alunosAlterados) continue
             val linha = p.copy(id = ex?.id ?: 0L, chamadaId = cid, uid = puid, updatedAt = t, deleted = false)
-            if (ex == null) presencaDao.inserir(linha) else presencaDao.atualizar(linha)
+            val igual = ex != null && ex.deleted != true && ex.chamadaId == cid &&
+                ex.presente == p.presente && ex.biblia == p.biblia && ex.revista == p.revista
+            if (ex == null) presencaDao.inserir(linha) else if (!igual) presencaDao.atualizar(linha)
         }
 
         // A oferta vive em `chamadas.oferta`. O lançamento financeiro espelhado que
         // existia aqui morreu junto com a tela de Finanças, e era ele que duplicava a
         // receita quando o vínculo chamada->lançamento se perdia.
-        return cid
+        cid
     }
 
     /** Chamada já registrada para uma classe numa data (null se não existir). */
@@ -281,7 +405,7 @@ class Repository(private val db: AppDatabase) {
     }
 
     /** Apaga TODOS os dados (restauração de backup / inicializar pela nuvem). */
-    suspend fun limparTudo() {
+    suspend fun limparTudo() = db.withTransaction {
         presencaDao.deletarTudo(); chamadaDao.deletarTudo(); visitanteDao.deletarTudo()
         revistaAlunoDao.deletarTudo()
         pontoDao.deletarTudo(); criterioDao.deletarTudo()
@@ -297,15 +421,17 @@ class Repository(private val db: AppDatabase) {
 
     /** Monta o JSON com TODOS os registros locais (inclusive excluídos), usando uids. */
     suspend fun montarPayloadSync(): JSONObject {
-        val cls = classeDao.todosIncl()
-        val alu = alunoDao.todosIncl()
-        val cha = chamadaDao.todosIncl()
-        val pre = presencaDao.todosIncl()
-        val rev = revistaAlunoDao.todosIncl()
-        val cri = criterioDao.todosIncl()
-        val pts = pontoDao.todosIncl()
-        val vis = visitanteDao.todosIncl()
-        val ctb = contribuicaoDao.todasIncl()
+        // As nove leituras numa transação só: um retrato único do banco. Sem isso, uma gravação
+        // entre duas leituras levaria, por exemplo, presenças de uma chamada que não foi enviada.
+        val r = db.withTransaction {
+            RetratoDoBanco(
+                classeDao.todosIncl(), alunoDao.todosIncl(), chamadaDao.todosIncl(),
+                presencaDao.todosIncl(), revistaAlunoDao.todosIncl(), criterioDao.todosIncl(),
+                pontoDao.todosIncl(), visitanteDao.todosIncl(), contribuicaoDao.todasIncl()
+            )
+        }
+        val cls = r.cls; val alu = r.alu; val cha = r.cha; val pre = r.pre; val rev = r.rev
+        val cri = r.cri; val pts = r.pts; val vis = r.vis; val ctb = r.ctb
 
         val uidClasse = cls.associate { it.id to (it.uid ?: "") }
         val uidAluno = alu.associate { it.id to (it.uid ?: "") }
@@ -570,3 +696,10 @@ private fun jInt(o: JSONObject, k: String): Int = jLong(o, k).toInt()
 private fun jDouble(o: JSONObject, k: String): Double = when (val v = o.opt(k)) {
     is Number -> v.toDouble(); is String -> v.toDoubleOrNull() ?: 0.0; else -> 0.0
 }
+
+/** Todas as tabelas lidas na mesma transação (ver `montarPayloadSync`). */
+private class RetratoDoBanco(
+    val cls: List<Classe>, val alu: List<Aluno>, val cha: List<Chamada>, val pre: List<Presenca>,
+    val rev: List<RevistaAluno>, val cri: List<CriterioPontuacao>, val pts: List<PontoLancamento>,
+    val vis: List<Visitante>, val ctb: List<ContribuicaoProfessor>
+)

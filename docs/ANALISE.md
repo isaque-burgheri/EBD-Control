@@ -1,5 +1,13 @@
 # Análise técnica — EBD Controle
 
+> **Atualização (dezembro/2026):** os defeitos de integridade descritos abaixo foram tratados
+> em etapas (E0 a E17) com testes automáticos: rascunhos de chamada e pontuação que sobrevivem
+> à navegação, gravação só do que mudou, cópias de segurança automáticas, banco que nunca se
+> apaga sozinho, sincronização com carimbos crescentes e respostas validadas, script da planilha
+> que recusa colunas fora do lugar e planilha reparada. O texto abaixo é o diagnóstico original
+> e fica como registro; o estado atual e as regras estão no `CLAUDE.md`.
+
+
 Levantamento feito em 21/08/2026 sobre o estado atual do código (Room v8, módulo único,
 ~5.400 linhas Kotlin/Compose, sync com Google Sheets via Apps Script).
 
@@ -431,9 +439,8 @@ abra o projeto no Android Studio e faça Build → Make Project.
    `.json` e confirmar `"versao": 4` com `uid` em cada registro; restaurar e comparar. São
    as duas mudanças mais extensas, e as que mais precisam de olho humano.
 3. Testes de round-trip de sincronização e de backup — teriam pegado os dízimos sozinhos.
-4. Publicar o ranking via GitHub Pages + Actions (já montado em
-   [`.github/workflows/publicar-ranking.yml`](../.github/workflows/publicar-ranking.yml) e
-   [`site/index.html`](../site/index.html); falta configurar o segredo e ligar o Pages).
+4. ~~Publicar o ranking via GitHub Pages~~: o mural na web foi descontinuado e removido.
+   O trecho "Ranking público" acima fica só como histórico.
 5. Envolver em `remember` as agregações que ainda rodam no corpo do composable
    (`PontuacaoScreen`), e atualizar a toolchain (AGP 8.7.3, Kotlin
    2.0.21, Compose BOM 2024.10 — todos defasados).

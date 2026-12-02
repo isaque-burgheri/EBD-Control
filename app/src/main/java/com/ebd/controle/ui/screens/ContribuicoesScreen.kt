@@ -194,7 +194,7 @@ private fun CartaoProfessor(
                 Column(Modifier.weight(1f)) {
                     Text(linha.aluno.nome, fontWeight = FontWeight.SemiBold)
                     if (linha.classeNome.isNotBlank()) {
-                        Text(linha.classeNome, fontSize = 11.sp, color = Azul)
+                        Text(linha.classeNome, fontSize = 12.sp, color = Azul)
                     }
                 }
                 Surface(
