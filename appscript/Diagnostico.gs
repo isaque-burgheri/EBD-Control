@@ -12,6 +12,9 @@
  *  - se a aba existe e se os títulos estão nas posições que o app espera (o app lê por
  *    POSIÇÃO; coluna fora do lugar desalinha updatedAt e deleted sem avisar);
  *  - colunas a mais ou a menos;
+ *  - linhas com os DADOS deslocados em relação ao título (a coluna "Excluído" com algo que não
+ *    é 0 nem 1). É o que acontece quando o título foi reescrito mas os dados ficaram no
+ *    desenho antigo: o app lê por posição e passa a ver o carimbo no lugar errado;
  *  - linhas, linhas excluídas, uid em branco ou repetido;
  *  - células de DATA em colunas que não são data (a corrupção que já afetou "Especial");
  *  - valores fora de 0/1 nas colunas de sim/não;
@@ -65,6 +68,11 @@ function diagnosticarAba_(ss, nome) {
   var iDel = def.campos.indexOf('deleted');
   var excluidas = linhas.filter(function (r) { return Number(r[iDel]) === 1; }).length;
   out.push('  linhas: ' + linhas.length + ' (excluídas: ' + excluidas + ', sem uid: ' + semUid + ', uid repetido: ' + repetidos + ')');
+  var deslocadas = linhas.filter(function (r) {
+    var d = r[iDel];
+    return !(d === '' || (!(d instanceof Date) && (Number(d) === 0 || Number(d) === 1)));
+  }).length;
+  if (deslocadas) out.push('  ATENÇÃO LINHAS COM COLUNAS DESLOCADAS: ' + deslocadas + ' de ' + linhas.length + ' (a coluna Excluído não tem 0 nem 1)');
 
   // Células de data fora das colunas de data, e sim/não fora de 0/1
   def.campos.forEach(function (campo, k) {

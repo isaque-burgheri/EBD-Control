@@ -67,6 +67,23 @@ test('valor fora de 0 e 1, uid repetido e aba ausente são relatados', () => {
   assert.match(texto, /\[chamadas\]\n  ABA AUSENTE/);
 });
 
+test('dados deslocados com título correto são contados (o caso real da planilha)', () => {
+  const { ctx, abas } = carregar();
+  vm.runInContext(`upsertAba_('alunos', [${aluno()}, ${aluno({ uid: 'a2' })}])`, ctx);
+  // Título correto, mas a primeira linha de dados no desenho antigo, sem a coluna Professor.
+  abas.alunos.linhas[1].splice(8, 1);
+  abas.alunos.linhas[1].push('CLASSE TESTE');
+  const texto = vm.runInContext('DIAGNOSTICAR_PLANILHA()', ctx);
+  assert.match(texto, /títulos: ok/);
+  assert.match(texto, /LINHAS COM COLUNAS DESLOCADAS: 1 de 2/);
+});
+
+test('planilha saudável não acusa linhas deslocadas', () => {
+  const { ctx } = carregar();
+  vm.runInContext(`upsertAba_('alunos', [${aluno()}])`, ctx);
+  assert.doesNotMatch(vm.runInContext('DIAGNOSTICAR_PLANILHA()', ctx), /DESLOCADAS/);
+});
+
 test('o diagnóstico não altera a planilha', () => {
   const { ctx, abas } = carregar();
   vm.runInContext(`upsertAba_('alunos', [${aluno()}])`, ctx);
