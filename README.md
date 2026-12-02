@@ -1,7 +1,9 @@
 # EBD Controle — App Android
 
 Sistema de gestão da Escola Bíblica Dominical: **classes, membros (com aniversários),
-chamada/presença, pontuação e ranking dos alunos, relatórios com gráficos e finanças**.
+chamada/presença, pontuação e ranking dos alunos, relatórios com gráficos e ajuda de custo
+dos professores**, com alerta de faltas seguidas, WhatsApp para visitantes e aniversariantes,
+lembrete de domingo e ranking em imagem.
 Funciona **offline** guardando os dados no próprio celular, com **backup local**
 (arquivo `.json`) e **sincronização em nuvem** opcional via Google Sheets + Apps Script.
 
@@ -9,56 +11,12 @@ Funciona **offline** guardando os dados no próprio celular, com **backup local*
 
 ---
 
-## Screenshots
+## Capturas de tela
 
-Tela inicial nos dois temas — **claro (branco editorial)** e **escuro (tinta-violeta)**:
-
-<table>
-  <tr>
-    <td align="center">
-      <img src="docs/screenshots/dashboard-claro.png" width="250"><br>
-      <sub><b>Início · tema claro</b></sub>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/dashboard-escuro.png" width="250"><br>
-      <sub><b>Início · tema escuro</b></sub>
-    </td>
-  </tr>
-</table>
-
-Chamada/presença, relatórios por trimestre e cadastro de membros:
-
-<table>
-  <tr>
-    <td align="center">
-      <img src="docs/screenshots/chamada-claro.png" width="250"><br>
-      <sub><b>Chamada</b></sub>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/relatorios-claro.png" width="250"><br>
-      <sub><b>Relatórios</b></sub>
-    </td>
-    <td align="center">
-      <img src="docs/screenshots/membros-claro.png" width="250"><br>
-      <sub><b>Membros</b></sub>
-    </td>
-  </tr>
-</table>
-
-Pontuação (marcação rápida) e ranking dos alunos por trimestre:
-
-<table>
-  <tr>
-    <td align="center">
-      <img src="docs/screenshots/pontuacao-claro.png" width="250"><br>
-      <sub><b>Pontuação · marcar pontos</b></sub>
-    </td>
-  </tr>
-</table>
-
-> As imagens acima são **mockups de apresentação** das telas (mesma paleta, tipografia e
-> layout do app), guardadas em `docs/screenshots/`. Para usar capturas reais, basta
-> substituir os arquivos dessa pasta mantendo os nomes.
+Ainda não há capturas **reais** nesta documentação. As imagens de `docs/screenshots/` são
+mockups antigos, de antes da identidade atual (preto quente, verde-limão e papel), e não foram
+usadas aqui de propósito. Para incluir capturas reais, tire-as no aparelho **com dados
+fictícios** (nunca nomes ou telefones de membros) e salve-as em `docs/screenshots/`.
 
 ---
 
@@ -76,7 +34,7 @@ Pontuação (marcação rápida) e ranking dos alunos por trimestre:
 
 > **Sobre o `gradle-wrapper.jar`:** não incluído como binário. O Android Studio
 > **gera ele sozinho** ao abrir/sincronizar. (Se for compilar por linha de comando
-> e ele faltar, rode `gradle wrapper --gradle-version 8.9` ou apenas abra no
+> e ele faltar, rode `gradle wrapper --gradle-version 8.11.1` ou apenas abra no
 > Android Studio.)
 
 ## 3. Gerar o APK
@@ -109,24 +67,22 @@ Depois de configurar os quatro, execute o fluxo manualmente para obter o release
 
 
 ### Para distribuir
-O APK que vai para os celulares é o **release**, assinado com a chave do projeto.
+O `assembleRelease` só gera um APK **instalável** se houver uma chave de assinatura. Sem
+`keystore.properties` ele sai **sem assinatura** (`app-release-unsigned.apk`), que o Android
+recusa instalar.
 
-1. Crie a chave uma vez (guarde a senha num gerenciador e o `.jks` fora da máquina):
-   ```
-   keytool -genkeypair -v -keystore ebd-release.jks -alias ebd -keyalg RSA -keysize 2048 -validity 10000
-   ```
-2. Copie `keystore.properties.exemplo` para `keystore.properties` na raiz e preencha
-   as senhas. O arquivo está no `.gitignore` — nem ele nem o `.jks` entram no git.
-3. `./gradlew :app:assembleRelease` (ou **Build → Generate Signed Bundle / APK** no
-   Android Studio).
+**Estado atual do projeto:** não há chave de assinatura própria. Na prática, isso significa:
 
-O APK sai em `app/build/outputs/apk/release/app-release.apk`.
-
-> **Nunca distribua o APK de debug.** A chave de debug é gerada pelo Android Studio,
-> é descartável e **muda de máquina para máquina**. Um APK assinado com uma chave
-> diferente da que está instalada não atualiza o app: o Android recusa com "conflito
-> com um pacote já existente", e a única saída é desinstalar — perdendo os dados
-> locais de quem não tinha sincronizado. Com a chave própria isso não acontece mais.
+- Um APK de **debug** (`assembleDebug`) instala, mas é assinado com a chave de debug **daquele
+  computador**. Outro computador (ou o mesmo, depois de formatar) gera outra chave, e o Android
+  recusa a atualização por cima com "conflito com um pacote já existente". A única saída é
+  desinstalar, **perdendo os dados locais de quem não tinha sincronizado**.
+- Antes de qualquer reinstalação: **sincronize os celulares** e exporte uma cópia pela tela
+  **Backup**.
+- Se um dia for criada uma chave: `keytool -genkeypair -v -keystore ebd-release.jks -alias ebd
+  -keyalg RSA -keysize 2048 -validity 10000`, copie `keystore.properties.exemplo` para
+  `keystore.properties` e preencha. Guarde o `.jks` e a senha **fora** deste computador; perdê-los
+  é o mesmo problema de não ter chave. Nenhum dos dois entra no git.
 
 ### Só para testar
 `./gradlew :app:assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`.
@@ -136,10 +92,10 @@ Serve para rodar no seu aparelho; não passe adiante.
 Uma linha só, em `app/build.gradle.kts`:
 
 ```kotlin
-val versao = "3.6"
+val versao = "3.8"
 ```
 
-O `versionCode` é calculado a partir dela (`3*100 + 6 = 306`) e precisa sempre crescer,
+O `versionCode` é calculado a partir dela (`3*100 + 8 = 308`) e precisa sempre crescer,
 senão o Android recusa a instalação como downgrade. **Não edite o `versionCode` à mão.**
 
 ## 4. Instalar nos celulares
@@ -169,10 +125,11 @@ Permite que **vários celulares** usem os mesmos dados, compartilhando uma plani
 
 1. Crie uma planilha no Google e abra **Extensões → Apps Script**.
 2. Cole o código do backend ([`appscript/Code.gs`](appscript/Code.gs)) e salve.
-3. Rode `RESETAR_E_CONFIGURAR` (uma vez) — cria as abas com cabeçalho correto.
-4. **Implantar → Nova implantação → App da Web**:
+3. **Implantar → Nova implantação → App da Web**:
    - Executar como: *Eu*
    - Quem tem acesso: *Qualquer pessoa*
+   As abas, com os cabeçalhos certos, são criadas pelo próprio app na primeira sincronização.
+4. A URL `/exec` é um **segredo**: quem a tem lê e grava a planilha inteira. Não a publique.
 5. Copie a URL `/exec` e cole em **Configurações → Nuvem e Backup → URL do
    Google Apps Script** dentro do app.
 6. Toque em **Sincronizar com Google Sheets**.
@@ -190,24 +147,20 @@ Permite que **vários celulares** usem os mesmos dados, compartilhando uma plani
 > Instalação limpa nasce sem classes e sem membros; os critérios de pontuação padrão,
 > esses sim, já vêm.
 
-#### Atualizando uma planilha antiga
+#### Cuidados com a planilha
 
-Cada mudança de esquema traz uma função de migração, que se roda **uma vez** no editor
-do Apps Script. Nenhuma delas apaga dado, e rodar de novo é inofensivo:
-
-| Função | O que faz |
-|---|---|
-| `MIGRAR_PARA_V3` | Arquiva as abas que saíram (finanças e revistas antigas), converte `updatedAt` de data para número e repara a formatação das colunas booleanas. |
-| `MIGRAR_PARA_V4` | Cria a aba `contribuicoes` e insere a coluna **Professor** em `alunos`. |
-
-> **Por que a posição da coluna importa:** as abas são lidas por **posição**, não por
-> nome de cabeçalho. Uma coluna inserida no lugar errado faz `updatedAt` e `deleted`
-> serem lidos deslocados, silenciosamente. É por isso que existe uma função de migração
-> em vez de "adicione a coluna na mão".
-
-**A ordem importa:** cole o código → **reimplante** (Nova versão) → só então rode a
-migração. Quem atende o `/exec` é a versão implantada; migrar antes de reimplantar
-faz a primeira sincronização desfazer o trabalho. Faça uma cópia da planilha antes.
+- As abas são lidas por **posição de coluna**. Antes de ler ou gravar, o script confere os
+  títulos; se algo estiver fora do lugar ele **recusa** e avisa, em vez de gravar desalinhado.
+  Por isso, não insira, apague nem reordene colunas na mão.
+- **Só uma implantação** do script deve estar em uso, e a URL colada nos celulares tem de ser a
+  dela. Duas implantações com versões diferentes do código foi o que desalinhou a planilha.
+- Publicou uma mudança no `Code.gs`? Cole o código e crie uma **nova versão** da mesma
+  implantação (a URL não muda). Os testes do script rodam com `node --test appscript/testes/`.
+- `appscript/Diagnostico.gs` (`DIAGNOSTICAR_PLANILHA`) só **lê** e conta linhas, colunas
+  deslocadas e datas inválidas, sem mostrar dados pessoais. `appscript/Reparo.gs` conserta uma
+  planilha no desenho antigo: rode primeiro `SIMULAR_REPARO_PLANILHA`; ele guarda uma cópia de
+  cada aba (`... (antes do reparo)`) antes de mexer.
+- Faça uma cópia da planilha antes de qualquer reparo.
 
 > **Fuso horário da planilha:** confira em **Arquivo → Configurações** que está em
 > `(GMT-03:00) São Paulo`. Fuso divergente desloca datas em um dia no ida-e-volta.
@@ -268,14 +221,12 @@ transparência ao que entrou e ao que foi repassado ao diretor.
 
 ## 8. Aparência (tema claro e escuro)
 - Toggle em **Configurações → Aparência → Tema Escuro**.
-- **Tema claro — _branco editorial_**: fundo branco quente com um leve degradê
-  "papel", cards de borda fina e cantos arredondados, **preto quente (#1A1615)**
+- **Tema claro — _branco editorial_**: fundo branco quente sobre fundo de
+  **papel (#F6F2EA)**, cards de borda fina e cantos arredondados, **preto quente (#1A1615)**
   como cor de ação e o **verde-limão** da marca como acento de destaque — usado com
   parcimônia, sempre como preenchimento (pílula da navegação, FAB, "marca-texto").
-- **Tema escuro — _tinta-violeta_**: fundo quase-preto com um véu violeta,
-  superfícies carvão e um acento **índigo/periwinkle** nos momentos de ação
-  (botões e pílula de navegação); um **lilás** sereno e bem legível conduz ícones,
-  números e metadados. Sem azul, sem preto frio.
+- **Tema escuro**: fundo preto quente, superfícies carvão e o verde-limão da marca como
+  acento; texto em tom de papel e metadados em areia. Sem azul, sem violeta, sem gradientes.
 - **Tipografia editorial** em todo o app: manchetes em **Playfair Display**
   (serifa, com itálico realçando uma palavra-chave) e corpo, dados, labels e
   *kickers* em **Geist**.
@@ -297,10 +248,12 @@ transparência ao que entrou e ao que foi repassado ao diretor.
 │   │   ├── data/                  # Room (banco local), backup, sincronização
 │   │   │   ├── Entities.kt, Daos.kt, AppDatabase.kt
 │   │   │   ├── Repository.kt, Backup.kt, Util.kt
+│   │   │   ├── Faltas.kt, WhatsApp.kt   # regras puras, com testes
 │   │   │   └── network/SyncEngine.kt
+│   │   ├── lembrete/              # aviso de domingo às 10h20
 │   │   └── ui/
-│   │       ├── ViewModels.kt
-│   │       ├── theme/Theme.kt     # paletas, tipografia, gradientes
+│   │       ├── *ViewModel.kt      # um arquivo por tela (Chamada, Pontuação, Relatórios...)
+│   │       ├── theme/Theme.kt     # paletas e tipografia
 │   │       ├── components/        # StatCard, BarChart, Dropdown, DateField
 │   │       ├── nav/Navigation.kt  # barra inferior + roteamento
 │   │       └── screens/           # 11 telas (Dashboard, Chamada, Pontuação, etc.)
@@ -328,8 +281,8 @@ transparência ao que entrou e ao que foi repassado ao diretor.
 
 ## 11. Se o Gradle Sync falhar por versão
 - Aceite as sugestões de atualização do Android Studio (AGP Upgrade Assistant).
-- Versões usadas: Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.10.01,
-  Room 2.6.1, KSP 2.0.21-1.0.25.
+- Versões usadas: Gradle 8.11.1, AGP 8.9.3, Kotlin 2.1.21, Compose BOM 2024.10.01,
+  Room 2.6.1, KSP 2.1.21-2.0.1. O AGP 8.9 pede um Android Studio recente (Meerkat ou mais novo).
 - Caso o Room reclame do KSP, confirme a linha `ksp.useKSP2=false` em
   `gradle.properties` (já incluída), ou atualize o Room para a versão estável
   mais recente da série 2.x.

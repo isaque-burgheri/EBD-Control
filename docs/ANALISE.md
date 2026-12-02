@@ -1,5 +1,13 @@
 # Análise técnica — EBD Controle
 
+> **Atualização (dezembro/2026):** os defeitos de integridade descritos abaixo foram tratados
+> em etapas (E0 a E17) com testes automáticos: rascunhos de chamada e pontuação que sobrevivem
+> à navegação, gravação só do que mudou, cópias de segurança automáticas, banco que nunca se
+> apaga sozinho, sincronização com carimbos crescentes e respostas validadas, script da planilha
+> que recusa colunas fora do lugar e planilha reparada. O texto abaixo é o diagnóstico original
+> e fica como registro; o estado atual e as regras estão no `CLAUDE.md`.
+
+
 Levantamento feito em 21/08/2026 sobre o estado atual do código (Room v8, módulo único,
 ~5.400 linhas Kotlin/Compose, sync com Google Sheets via Apps Script).
 
