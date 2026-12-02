@@ -210,4 +210,73 @@ class SalvarChamadaCompletaTest : BaseBancoTest() {
         assertEquals(2, doDia.size)
         assertEquals(true, doDia.all { it.deleted != true })
     }
+
+    // ---- dois celulares: a tela guarda uma foto de quando abriu ----
+
+    private fun Cenario.salvarComo(
+        alterados: Set<Long>?, camposEditados: Boolean, presencas: List<Presenca>, licao: Int = 0, oferta: Double = 0.0
+    ) = runBlocking {
+        c.repo.salvarChamadaCompleta(
+            Chamada(classeId = classe, data = domingo, licao = licao, oferta = oferta),
+            presencas, emptyList(), alunosAlterados = alterados, camposEditados = camposEditados)
+    }
+
+    private fun Cenario.presente(aluno: Long) = runBlocking {
+        c.db.presencaDao().todosIncl().first { it.alunoId == aluno }.presente
+    }
+
+    @Test
+    fun presencaQueOutroCelularMudouNaoEhSobrescritaPelaFotoAntigaDaTela() = runBlocking {
+        val k = cenario()
+        k.salvar(k.presencas(p1 = false, p2 = false))
+        // Outro celular marca a Pessoa 2 como presente (chegou pela sincronização)...
+        k.salvar(k.presencas(p1 = false, p2 = true))
+        // ...e esta tela, aberta antes disso, só tocou na Pessoa 1, mas ainda "vê" a 2 ausente.
+        k.salvarComo(alterados = setOf(k.a1), camposEditados = false, presencas = k.presencas(p1 = true, p2 = false))
+
+        assertEquals(true, k.presente(k.a1))
+        assertEquals("a marcação do outro celular foi apagada", true, k.presente(k.a2))
+    }
+
+    @Test
+    fun licaoEOfertaQueOutroCelularMudouSobrevivemSeAPessoaNaoMexeu() = runBlocking {
+        val k = cenario()
+        k.salvar(k.presencas(), licao = 3, oferta = 5.0)
+        k.salvar(k.presencas(), licao = 4, oferta = 20.0)            // outro celular
+        k.salvarComo(alterados = setOf(k.a1), camposEditados = false,
+            presencas = k.presencas(p1 = true), licao = 3, oferta = 5.0) // foto antiga da tela
+
+        val chamada = k.c.db.chamadaDao().todosIncl().single()
+        assertEquals(4, chamada.licao)
+        assertEquals(20.0, chamada.oferta, 0.001)
+    }
+
+    @Test
+    fun licaoEOfertaQueAPessoaEditouValem() = runBlocking {
+        val k = cenario()
+        k.salvar(k.presencas(), licao = 3, oferta = 5.0)
+        k.salvarComo(alterados = emptySet(), camposEditados = true, presencas = k.presencas(), licao = 9, oferta = 1.5)
+
+        val chamada = k.c.db.chamadaDao().todosIncl().single()
+        assertEquals(9, chamada.licao)
+        assertEquals(1.5, chamada.oferta, 0.001)
+    }
+
+    @Test
+    fun alunoQueAindaNaoTemPresencaEhCriadoMesmoSemTerSidoTocado() = runBlocking {
+        val k = cenario()
+        k.salvar(listOf(Presenca(chamadaId = 0, alunoId = k.a1, presente = true)))   // só a Pessoa 1 tem linha
+        k.salvarComo(alterados = emptySet(), camposEditados = false, presencas = k.presencas())
+
+        assertEquals(2, k.c.db.presencaDao().todosIncl().size)
+        assertEquals(true, k.presente(k.a1))     // a que já existia não foi mexida
+    }
+
+    @Test
+    fun aMarcacaoTocadaPelaPessoaVence() = runBlocking {
+        val k = cenario()
+        k.salvar(k.presencas(p1 = true))
+        k.salvarComo(alterados = setOf(k.a1), camposEditados = false, presencas = k.presencas(p1 = false))
+        assertEquals(false, k.presente(k.a1))
+    }
 }

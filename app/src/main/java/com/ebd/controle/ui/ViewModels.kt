@@ -195,12 +195,15 @@ class ChamadaViewModel(app: Application) : AndroidViewModel(app) {
      * Grava tudo numa transação, uma de cada vez (toque duplo é ignorado). O desfecho chega
      * por [resultado]: a tela limpa o rascunho só se deu certo, e o mantém se falhou.
      */
-    fun salvar(chamada: Chamada, presencas: List<Presenca>, visitantes: List<Visitante>, eraEdicao: Boolean) {
+    fun salvar(
+        chamada: Chamada, presencas: List<Presenca>, visitantes: List<Visitante>, eraEdicao: Boolean,
+        alunosAlterados: Set<Long>, camposEditados: Boolean
+    ) {
         if (_salvando.value) return
         _salvando.value = true
         viewModelScope.launch {
             val erro = try {
-                repo.salvarChamadaCompleta(chamada, presencas, visitantes)
+                repo.salvarChamadaCompleta(chamada, presencas, visitantes, alunosAlterados, camposEditados)
                 null
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -424,6 +427,9 @@ private const val CHAVE_CLASSE = "pontuacao_classe"
 private const val CHAVE_DATA = "pontuacao_data"
 private const val CHAVE_RASCUNHO = "pontuacao_rascunho"
 
+/** O que o banco tinha quando o rascunho começou: serve de base para mesclar (PontuacaoRascunho.kt). */
+private const val CHAVE_BASE = "pontuacao_base"
+
 /** alunoId -> (criterioId -> quantidade). Ausente do mapa = não marcado. */
 private typealias Marcacoes = Map<Long, Map<Long, Int>>
 
@@ -543,6 +549,7 @@ class PontuacaoViewModel(
             _alunosDaClasse.value = emptyList()
             _marcasSalvas.value = emptyMap()
             if (!preservarRascunho) estado[CHAVE_RASCUNHO] = ""
+            estado[CHAVE_BASE] = ""
             return
         }
         val d = data.value
@@ -552,7 +559,16 @@ class PontuacaoViewModel(
         }.filterValues { it.isNotEmpty() }
         _alunosDaClasse.value = lista
         _marcasSalvas.value = salvas
-        if (!preservarRascunho) estado[CHAVE_RASCUNHO] = salvas.serializar()
+        if (preservarRascunho) {
+            // Três versões: a base (banco quando o rascunho começou), o rascunho e o banco de
+            // agora. O que a pessoa não tocou acompanha o banco; o que tocou fica. Sem base
+            // guardada, tudo o que está no rascunho conta como dela.
+            val base = (estado.get<String>(CHAVE_BASE) ?: "").desserializarMarcacoes()
+            estado[CHAVE_RASCUNHO] = mesclarRascunho(base, rascunho.value.desserializarMarcacoes(), salvas).serializar()
+        } else {
+            estado[CHAVE_RASCUNHO] = salvas.serializar()
+        }
+        estado[CHAVE_BASE] = salvas.serializar()
     }
 
     /**

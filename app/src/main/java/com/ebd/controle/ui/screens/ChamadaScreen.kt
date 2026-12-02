@@ -357,7 +357,10 @@ fun ChamadaScreen() {
                         val visitantes = novos.map {
                             Visitante(nome = it.first, telefone = it.second, data = data, classeId = cid)
                         }
-                        vm.salvar(chamada, presencas, visitantes, eraEdicao = editando)
+                        vm.salvar(
+                            chamada, presencas, visitantes, eraEdicao = editando,
+                            alunosAlterados = tocados.toSet(), camposEditados = camposEditados
+                        )
                     },
                     modifier = Modifier.fillMaxWidth().height(56.dp),
                     shape = RoundedCornerShape(16.dp)

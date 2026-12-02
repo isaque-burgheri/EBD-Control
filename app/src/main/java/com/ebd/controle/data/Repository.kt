@@ -85,7 +85,8 @@ class Repository(private val db: AppDatabase) {
      * presenças, ou o contrário, e o professor achava que tinha salvado.
      */
     suspend fun salvarChamadaCompleta(
-        chamada: Chamada, presencas: List<Presenca>, visitantes: List<Visitante>
+        chamada: Chamada, presencas: List<Presenca>, visitantes: List<Visitante>,
+        alunosAlterados: Set<Long>? = null, camposEditados: Boolean = true
     ): Long = db.withTransaction {
         val classeUid = classeDao.porId(chamada.classeId)?.uid ?: ""
         // Homônimos no MESMO salvamento ganham sufixo (#2, #3...) na ordem da lista, que é
@@ -113,14 +114,31 @@ class Repository(private val db: AppDatabase) {
         // sem linhas, mantém o contador: não há como recontar.
         val (ini, fim) = chamada.data.intervaloDoDiaUtc()
         val doDia = visitanteDao.contarDoDia(chamada.classeId, ini, fim)
-        salvarChamada(chamada.copy(visitantes = if (doDia == 0) chamada.visitantes else doDia), presencas)
+        salvarChamada(
+            chamada.copy(visitantes = if (doDia == 0) chamada.visitantes else doDia),
+            presencas, alunosAlterados, camposEditados
+        )
     }
 
-    suspend fun salvarChamada(chamada: Chamada, presencas: List<Presenca>): Long = db.withTransaction {
+    /**
+     * [alunosAlterados] e [camposEditados] existem porque a tela guarda uma FOTO do banco de
+     * quando abriu. Se outro celular mexeu na mesma chamada nesse intervalo, gravar a foto por
+     * cima apagaria o trabalho dele. Então, numa chamada que já existe:
+     *  - presença de quem a pessoa NÃO tocou não é gravada (vale o que está no banco agora);
+     *  - lição e oferta só mudam se a pessoa as editou.
+     * `null` / `true` mantêm o comportamento antigo: grava tudo o que for diferente.
+     */
+    suspend fun salvarChamada(
+        chamada: Chamada, presencas: List<Presenca>,
+        alunosAlterados: Set<Long>? = null, camposEditados: Boolean = true
+    ): Long = db.withTransaction {
         val t = agora()
         val (ini, fim) = chamada.data.intervaloDoDiaUtc()
         val existente = chamadaDao.buscarNoDia(chamada.classeId, ini, fim)
         val chamadaUid = existente?.uid ?: chamada.uid ?: novoUid()
+        val chamada = if (existente != null && !camposEditados) {
+            chamada.copy(licao = existente.licao, oferta = existente.oferta)
+        } else chamada
         val cid: Long = if (existente == null) {
             chamadaDao.inserir(chamada.copy(uid = chamadaUid, updatedAt = t, deleted = false))
         } else {
@@ -140,6 +158,8 @@ class Repository(private val db: AppDatabase) {
             val alunoUid = alunoDao.porId(p.alunoId)?.uid ?: continue
             val puid = "$chamadaUid:$alunoUid"
             val ex = presencaDao.porUid(puid)
+            // Linha que já existe e que a pessoa não tocou: vale o banco, não a foto da tela.
+            if (ex != null && alunosAlterados != null && p.alunoId !in alunosAlterados) continue
             val linha = p.copy(id = ex?.id ?: 0L, chamadaId = cid, uid = puid, updatedAt = t, deleted = false)
             val igual = ex != null && ex.deleted != true && ex.chamadaId == cid &&
                 ex.presente == p.presente && ex.biblia == p.biblia && ex.revista == p.revista
