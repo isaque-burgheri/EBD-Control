@@ -36,7 +36,7 @@ fun desenharRanking(titulo: String, subtitulo: String, linhas: List<LinhaDaImage
     val altura = ALTURA_TOPO + maxOf(linhas.size, 1) * ALTURA_LINHA + ALTURA_RODAPE
     val bmp = Bitmap.createBitmap(LARGURA, altura, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
-    val preto = 0xFF1A1615.toInt(); val limao = 0xFFDBFFA5.toInt()
+    val preto = 0xFF1A1615.toInt(); val limao = 0xFFA9C98A.toInt()
     val papel = 0xFFF1ECE2.toInt(); val areia = 0xFFA8A194.toInt(); val linha = 0xFF3D3633.toInt()
     c.drawColor(preto)
 

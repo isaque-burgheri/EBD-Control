@@ -7,7 +7,7 @@
 | Uso | Nome | HEX |
 |---|---|---|
 | Fundo do ícone | Preto quente | `#1A1615` |
-| Check / acento | Verde-limão | `#DBFFA5` |
+| Check / acento | Sálvia | `#A9C98A` (escuro) e `#D9E4DC` (claro) |
 | Página esquerda | Papel | `#F6F2EA` |
 | Página direita | Papel sombra | `#E0D9C8` |
 

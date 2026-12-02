@@ -77,8 +77,9 @@ val PlayfairFamily = FontFamily(
  *  Nada de azul. Nada de preto frio/digital — o preto é quente (#1A1615).
  * ===================================================================== */
 private val PretoCS      = Color(0xFF1A1615) // preto quente — fundo dominante
-private val Lima         = Color(0xFFDBFFA5) // verde-limão — A cor da marca
-private val LimaClara    = Color(0xFFDFFFAE) // variação do acento
+private val Lima         = Color(0xFFD9E4DC) // sálvia clara: preenchimento de destaque no tema claro
+private val LimaClara    = Color(0xFFE6EEE8) // variação ainda mais suave
+private val SalviaEscuro = Color(0xFFA9C98A) // sálvia: acento do tema escuro (antes, o limão)
 private val Branco        = Color(0xFFFFFFFF)
 private val Papel        = Color(0xFFF6F2EA) // papel da marca: fundo do tema claro
 private val PapelAlto    = Color(0xFFFFFCF5) // cartão: um tom acima do papel
@@ -103,13 +104,13 @@ private val BrancoLunar        = Color(0xFFF1ECE2) // texto: papel, não branco 
 private val CinzaLilasEsc      = Color(0xFFA8A194) // metadados/labels (cinza areia)
 
 // acentos do escuro: limão da marca + areia como apoio
-private val Periwinkle     = Lima                  // AÇÃO (texto e fill): o limão
+private val Periwinkle     = SalviaEscuro          // AÇÃO (texto e fill): a sálvia
 private val PeriwinkleInk  = PretoCS               // conteúdo sobre o limão
-private val IndigoProfundo = Color(0xFF2F3A1F)    // oliva escuro — pílula/realce
+private val IndigoProfundo = Color(0xFF2A3A2F)    // verde escuro — pílula/realce
 private val LavandaSuave   = Color(0xFFD9D0BC)    // areia — acento sereno
-private val LavandaClara   = Color(0xFFE6F5C8)    // limão pálido — texto sobre oliva
+private val LavandaClara   = Color(0xFFC9E0B0)    // sálvia clara — texto sobre o verde escuro
 private val VioletaContainer = Color(0xFF26231F)  // card de destaque (visitantes)
-private val MintSereno     = Color(0xFFB9E58A)    // verde-folha — só sinal POSITIVO
+private val MintSereno     = Color(0xFFB6D79B)    // verde-folha — só sinal POSITIVO
 private val LavandaNeutra  = Color(0xFFCFC6B2)    // acento informativo (areia)
 
 // estados (a marca evita vermelho, então usamos um tijolo quente e discreto)
@@ -123,7 +124,7 @@ private val LightColors = lightColorScheme(
     primary = PretoCS,
     onPrimary = Papel,
     primaryContainer = Lima,
-    onPrimaryContainer = PretoCS,
+    onPrimaryContainer = Floresta,
     secondary = Petroleo,
     onSecondary = Branco,
     secondaryContainer = Color(0xFFEBE5D8),
@@ -148,7 +149,7 @@ private val LightColors = lightColorScheme(
     surfaceTint = PretoCS,
     inverseSurface = PretoCS,
     inverseOnSurface = Papel,
-    inversePrimary = Lima,
+    inversePrimary = SalviaEscuro,
     outline = Color(0xFF8C857A),
     outlineVariant = Color(0xFFDDD6C8),
     scrim = PretoCS,
@@ -215,10 +216,15 @@ val Verde: Color  // positivo (musgo legível no claro; verde-folha no escuro)
 val Vermelho: Color // negativo/erro, em tom quente alinhado à paleta
     @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.error
 
-/** Verde-limão puro da marca — preenchimento de destaque (pílula, toggle,
- *  "marca-texto" atrás de uma palavra). Use sempre com conteúdo PRETO em cima. */
-val Realce: Color get() = Lima
-val RealceConteudo: Color get() = PretoCS
+/** Cor de destaque da marca — preenchimento de pílula, marcação, chip e texto sobre o bloco
+ *  escuro. Sálvia clara no tema claro, sálvia média no escuro. Use sempre com [RealceConteudo]. */
+val Realce: Color
+    @Composable @ReadOnlyComposable get() = if (LocalAppBrushes.current.escuro) SalviaEscuro else Lima
+
+/** Conteúdo sobre [Realce]: verde-floresta no claro, preto quente no escuro. No claro, é também
+ *  a cor do bloco de destaque do Início. */
+val RealceConteudo: Color
+    @Composable @ReadOnlyComposable get() = if (LocalAppBrushes.current.escuro) PretoCS else Floresta
 
 /* Fundo chapado: a marca não usa degradê. */
 data class AppBrushes(val fundo: Brush, val escuro: Boolean)

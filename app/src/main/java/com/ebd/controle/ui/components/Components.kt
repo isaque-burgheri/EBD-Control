@@ -43,9 +43,11 @@ private val RaioCard = 16.dp
  */
 @Composable
 fun realceSwitchColors(): SwitchColors {
-    // Agora o escuro também é limão + preto quente, então o toggle ON é igual nos dois temas.
-    val trilho = Realce
-    val polegar = RealceConteudo
+    // Ligado: no claro, trilho verde-floresta com polegar de papel (a sálvia clara quase some no
+    // papel); no escuro, trilho sálvia com polegar preto.
+    val escuro = LocalAppBrushes.current.escuro
+    val trilho = if (escuro) Realce else RealceConteudo
+    val polegar = if (escuro) RealceConteudo else Color(0xFFF6F2EA)
     return SwitchDefaults.colors(
         checkedThumbColor = polegar,
         checkedTrackColor = trilho,
