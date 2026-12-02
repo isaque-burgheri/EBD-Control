@@ -83,7 +83,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.secao(titulo: String,
                             fontSize = 12.sp, 
                             fontWeight = FontWeight.Bold,
                             color = if (a.diasAte == 0L) Vermelho else MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("faz ${a.idadeQueFara} anos", fontSize = 11.sp)
+                        Text("faz ${a.idadeQueFara} anos", fontSize = 12.sp)
                     }
                 }
             )

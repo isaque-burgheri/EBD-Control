@@ -153,7 +153,7 @@ private fun VisitanteCard(ui: VisitanteUi, ctx: android.content.Context, onConve
                 Text(v.nome, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
                 if (v.convertido) {
                     Surface(color = Verde.copy(alpha = 0.2f), shape = RoundedCornerShape(8.dp)) {
-                        Text("Membro", color = Verde, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                        Text("Membro", color = Verde, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                     }
                 }
             }
@@ -183,7 +183,7 @@ private fun VisitanteCard(ui: VisitanteUi, ctx: android.content.Context, onConve
                     FilledTonalButton(
                         onClick = { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${v.telefone}"))) },
                         contentPadding = PaddingValues(horizontal = 12.dp),
-                        modifier = Modifier.height(36.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) { 
                         Icon(Icons.Filled.Call, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
@@ -194,7 +194,7 @@ private fun VisitanteCard(ui: VisitanteUi, ctx: android.content.Context, onConve
                     Button(
                         onClick = onConverter,
                         contentPadding = PaddingValues(horizontal = 12.dp),
-                        modifier = Modifier.height(36.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Filled.CheckCircle, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))

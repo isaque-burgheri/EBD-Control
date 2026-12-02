@@ -303,7 +303,7 @@ private fun CartaoAlunoPontos(
                 Column(Modifier.weight(1f)) {
                     Text(linha.aluno.nome, fontWeight = FontWeight.SemiBold)
                     if (linha.aluno.especial) {
-                        Text("Especial (inclusão)", fontSize = 11.sp, color = Azul)
+                        Text("Especial (inclusão)", fontSize = 12.sp, color = Azul)
                     }
                 }
                 // Total do aluno no dia, em destaque.
@@ -378,16 +378,16 @@ private fun ChipQuantidade(rotulo: String, qtd: Int, onMenos: () -> Unit, onMais
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onMenos, modifier = Modifier.size(32.dp), enabled = ativo) {
-                Icon(Icons.Filled.Remove, "Menos", modifier = Modifier.size(16.dp))
+            IconButton(onClick = onMenos, modifier = Modifier.size(48.dp), enabled = ativo) {
+                Icon(Icons.Filled.Remove, "Diminuir $rotulo", modifier = Modifier.size(16.dp))
             }
             Text(
                 if (ativo) "$rotulo ×$qtd" else rotulo,
                 fontSize = 13.sp,
                 fontWeight = if (ativo) FontWeight.SemiBold else FontWeight.Normal
             )
-            IconButton(onClick = onMais, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Filled.Add, "Mais", modifier = Modifier.size(16.dp))
+            IconButton(onClick = onMais, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Filled.Add, "Aumentar $rotulo", modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -511,7 +511,7 @@ private fun CriteriosDialog(
                                 Column(Modifier.weight(1f)) {
                                     Text(c.nome)
                                     if (c.porQuantidade)
-                                        Text("por unidade", fontSize = 11.sp,
+                                        Text("por unidade", fontSize = 12.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Text("+${c.pontos}", fontWeight = FontWeight.SemiBold)
