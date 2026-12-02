@@ -205,3 +205,41 @@ test('rodar o reparo de novo não duplica os dízimos arquivados', () => {
   vm.runInContext('REPARAR_PLANILHA()', ctx);
   assert.deepEqual(abas['chamadas (dízimos arquivados)'].linhas.slice(1), [['h2', 40]]);
 });
+
+test('DESCREVER_LINHAS_AMBIGUAS mostra só tipos, nunca valores', () => {
+  const { ctx, abas } = carregar();
+  vm.runInContext(`aba_('chamadas')`, ctx);
+  abas.chamadas.linhas.length = 1;
+  abas.chamadas.linhas.push(['h9', 'c1', 'Texto Secreto', 1, 1, 'a', 'b', 'c', 'd', 'e', 'f']);
+  const texto = vm.runInContext('DESCREVER_LINHAS_AMBIGUAS()', ctx);
+  assert.match(texto, /\[chamadas\] ambíguas: 1/);
+  assert.match(texto, /linhas 2:/);
+  assert.match(texto, /texto \| 1 \| 1 \| texto/);
+  assert.doesNotMatch(texto, /Secreto|h9/);
+});
+
+test('chamada antiga cuja exclusão virou nome de classe (o caso das 5 linhas reais): reconhecida, exclusão assumida 0', () => {
+  const { ctx, abas } = carregar();
+  vm.runInContext(`aba_('chamadas')`, ctx);
+  abas.chamadas.linhas.length = 1;
+  const d = data(ctx, 1782000000000);
+  // uid, classe, data, licao, oferta, dizimos(vazio), visitantes, CARIMBO, NOME DA CLASSE (no lugar da exclusão), apoio
+  abas.chamadas.linhas.push(['h5', 'c1', d, 12, 5, '', 1, T1, 'CLASSE', 'CLASSE']);
+  abas.chamadas.linhas.push(['h6', 'c1', d, 13, 0, '', 0, T2, 'CLASSE', 'CLASSE']);
+  const simulado = vm.runInContext('SIMULAR_REPARO_PLANILHA()', ctx);
+  assert.match(simulado, /não se encaixam em nenhum: 0/);
+  assert.match(simulado, /sem marca de exclusão legível, tratadas como NÃO excluídas: 2/);
+  vm.runInContext('REPARAR_PLANILHA()', ctx);
+  const l = vm.runInContext(`lerAba_('chamadas')`, ctx);
+  assert.equal(JSON.stringify(l.map((x) => [x.uid, x.licao, x.visitantes, x.updatedAt, x.deleted])),
+    JSON.stringify([['h5', 12, 1, T1, 0], ['h6', 13, 0, T2, 0]]));
+});
+
+test('uma linha nova (exclusão 0/1 no lugar certo) nunca é confundida com "sem exclusão"', () => {
+  const { ctx, abas } = carregar();
+  vm.runInContext(`aba_('chamadas')`, ctx);
+  abas.chamadas.linhas.length = 1;
+  abas.chamadas.linhas.push(['h7', 'c1', data(ctx, 1782000000000), 12, 5, 2, T1, 1, 'CLASSE']);   // nova, excluída
+  vm.runInContext('REPARAR_PLANILHA()', ctx);
+  assert.equal(vm.runInContext(`lerAba_('chamadas')[0].deleted`, ctx), 1);
+});

@@ -98,23 +98,27 @@ function classificarLinha_(nome, r) {
   }
   if (excluidoNoNovo && !excluidoNoVelho && ehCarimboOuZero_(r[6])) return 'nova';
   if (excluidoNoVelho && ehCarimboOuZero_(r[7])) return 'velha';
+  // Desenho antigo em que a coluna de exclusão foi SOBRESCRITA pelo nome da classe (a coluna de
+  // apoio do script novo cai exatamente nela). O carimbo no lugar antigo prova que não é o novo.
+  if (ehCarimbo_(r[7]) && !excluidoNoVelho && !excluidoNoNovo) return 'velha-sem-exclusao';
   return 'ambigua';
 }
 
 /** Desenho antigo -> novo. As células vão para a posição certa; nada é recalculado. */
-function converterLinha_(nome, r) {
+function converterLinha_(nome, r, tipo) {
   if (nome === 'alunos') {
     // insere "Professor" em branco (o app preserva o que já sabe quando a célula está vazia)
     return r.slice(0, 8).concat([''], [r[8], r[9]]);
   }
   // chamadas: tira "Dízimos" (posição 5)
-  return r.slice(0, 5).concat([r[6], r[7], r[8]]);
+  // Sem marca de exclusão legível: vale "não excluída" (0).
+  return r.slice(0, 5).concat([r[6], r[7], tipo === 'velha-sem-exclusao' ? 0 : r[8]]);
 }
 
 function planejarReparo_(ss, nome) {
   var def = SCHEMA[nome];
   var sh = ss.getSheetByName(nome);
-  var plano = { velhas: 0, novas: 0, ambiguas: 0, semUid: 0, dizimos: 0, linhas: [], brutas: [], dizimosUids: [], largura: 0, existe: !!sh };
+  var plano = { velhas: 0, novas: 0, ambiguas: 0, semUid: 0, semExclusao: 0, dizimos: 0, linhas: [], brutas: [], dizimosUids: [], largura: 0, existe: !!sh };
   if (!sh || sh.getLastRow() < 2) return plano;
   var largura = Math.max(sh.getLastColumn(), def.campos.length + (def.apoio ? def.apoio.length : 0) + 2);
   plano.largura = largura;
@@ -123,13 +127,14 @@ function planejarReparo_(ss, nome) {
     plano.brutas.push(r);
     if (r[0] === '' || r[0] === null || r[0] === undefined) { plano.semUid++; plano.linhas.push(null); return; }
     var tipo = classificarLinha_(nome, r);
-    if (tipo === 'velha') {
+    if (tipo === 'velha' || tipo === 'velha-sem-exclusao') {
       plano.velhas++;
+      if (tipo === 'velha-sem-exclusao') plano.semExclusao++;
       if (nome === 'chamadas' && r[5] !== '' && r[5] !== null && r[5] !== undefined && Number(r[5]) !== 0) {
         plano.dizimos++;
         plano.dizimosUids.push([r[0], r[5]]);
       }
-      plano.linhas.push(converterLinha_(nome, r));
+      plano.linhas.push(converterLinha_(nome, r, tipo));
     } else if (tipo === 'nova') {
       plano.novas++;
       plano.linhas.push(r.slice(0, def.campos.length));
@@ -148,6 +153,7 @@ function descreverPlano_(nome, p) {
     '  linhas já no desenho novo (não serão tocadas): ' + p.novas,
     '  linhas que não se encaixam em nenhum: ' + p.ambiguas];
   if (p.semUid) t.push('  linhas sem uid (ignoradas): ' + p.semUid);
+  if (p.semExclusao) t.push('  linhas antigas sem marca de exclusão legível, tratadas como NÃO excluídas: ' + p.semExclusao);
   if (nome === 'chamadas') t.push('  linhas com valor na coluna Dízimos (iriam para a aba de arquivo): ' + p.dizimos);
   return t.join('\n');
 }
@@ -195,4 +201,39 @@ function aplicarReparo_(ss, nome, plano) {
   if (largura > larguraTotal) sh.getRange(1, larguraTotal + 1, 1, largura - larguraTotal).clearContent();
   aplicarFormatoData_(sh, nome);
   preencherApoio_(sh, nome);
+}
+
+/**
+ * Descreve, linha a linha, o FORMATO das linhas que não se encaixam (só o tipo de cada célula:
+ * vazio, data, 0, 1, carimbo, número, texto). Não mostra nenhum valor.
+ */
+function DESCREVER_LINHAS_AMBIGUAS() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var partes = ['LINHAS AMBÍGUAS — só o tipo de cada célula, sem valores'];
+  ['alunos', 'chamadas'].forEach(function (nome) {
+    var p = planejarReparo_(ss, nome);
+    var achou = 0, formatos = {};
+    p.brutas.forEach(function (r, i) {
+      if (p.linhas[i] === null) return;
+      if (classificarLinha_(nome, r) !== 'ambigua') return;
+      achou++;
+      var sig = r.slice(0, SCHEMA[nome].campos.length + 3).map(tipoCelula_).join(' | ');
+      var f = formatos[sig] || (formatos[sig] = []);
+      f.push(i + 2);                                   // número da linha na planilha
+    });
+    partes.push('[' + nome + '] ambíguas: ' + achou);
+    Object.keys(formatos).forEach(function (sig) {
+      partes.push('  linhas ' + formatos[sig].join(', ') + ':\n    ' + sig);
+    });
+  });
+  var texto = partes.join('\n');
+  Logger.log(texto);
+  return texto;
+}
+
+function tipoCelula_(v) {
+  if (v === '' || v === null || v === undefined) return 'vazio';
+  if (v instanceof Date) return 'data';
+  if (typeof v === 'number') return v === 0 ? '0' : v === 1 ? '1' : (v >= 100000000000 ? 'carimbo' : 'num');
+  return Number(v) === 0 && String(v).trim() !== '' ? '"0"' : (isFinite(Number(v)) && String(v).trim() !== '' ? 'num-texto' : 'texto');
 }
