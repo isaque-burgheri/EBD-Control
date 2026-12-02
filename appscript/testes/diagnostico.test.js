@@ -72,7 +72,7 @@ test('dados deslocados com título correto são contados (o caso real da planilh
   vm.runInContext(`upsertAba_('alunos', [${aluno()}, ${aluno({ uid: 'a2' })}])`, ctx);
   // Título correto, mas a primeira linha de dados no desenho antigo, sem a coluna Professor.
   abas.alunos.linhas[1].splice(8, 1);
-  abas.alunos.linhas[1].push('CLASSE TESTE');
+  abas.alunos.linhas[1][10] = 'CLASSE TESTE';   // o nome da classe cai sob o título "Excluído"
   const texto = vm.runInContext('DIAGNOSTICAR_PLANILHA()', ctx);
   assert.match(texto, /títulos: ok/);
   assert.match(texto, /LINHAS COM COLUNAS DESLOCADAS: 1 de 2/);
