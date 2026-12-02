@@ -155,3 +155,53 @@ test('depois do reparo o app consegue gravar e ler a aba normalmente (doPost/doG
   assert.equal(a.nome, 'Nome Novo');
   assert.equal(a.professor, 1);
 });
+
+test('chamada com carimbo 0 (antiga ou nova) é reconhecida, não cancela o reparo', () => {
+  const { ctx, abas } = carregar();
+  vm.runInContext(`aba_('chamadas')`, ctx);
+  abas.chamadas.linhas.length = 1;
+  const d = data(ctx, 1782000000000);
+  abas.chamadas.linhas.push(['h1', 'c1', d, 12, 12, '', 0, 0, 0, 'CLASSE', 'CLASSE']);      // antiga, updatedAt 0
+  abas.chamadas.linhas.push(['h2', 'c1', d, 13, 5, 2, 0, 0, 'CLASSE', '']);                 // nova, updatedAt 0
+  const texto = vm.runInContext('SIMULAR_REPARO_PLANILHA()', ctx);
+  assert.match(texto, /\[chamadas\][\s\S]*ANTIGO[^\n]*: 1/);
+  assert.match(texto, /chamadas\][\s\S]*já no desenho novo[^\n]*: 1/);
+  assert.match(texto, /não se encaixam em nenhum: 0/);
+  vm.runInContext('REPARAR_PLANILHA()', ctx);
+  const l = vm.runInContext(`lerAba_('chamadas')`, ctx);
+  assert.equal(JSON.stringify(l.map((x) => [x.uid, x.visitantes, x.updatedAt, x.deleted])), JSON.stringify([['h1', 0, 0, 0], ['h2', 2, 0, 0]]));
+});
+
+test('chamadas: linha estranha também faz o reparo parar sem gravar', () => {
+  const { ctx, abas } = carregar();
+  vm.runInContext(`aba_('chamadas')`, ctx);
+  abas.chamadas.linhas.length = 1;
+  abas.chamadas.linhas.push(['h1', 'c1', data(ctx, 1782000000000), 12, 12, '', 1, T1, 0, 'CLASSE', 'CLASSE']);
+  abas.chamadas.linhas.push(['h9', 'c1', 'lixo', 1, 1, 'a', 'b', 'c', 'd', 'e', 'f']);
+  const antes = JSON.stringify(abas.chamadas.linhas);
+  assert.throws(() => vm.runInContext('REPARAR_PLANILHA()', ctx), /Reparo cancelado/);
+  assert.equal(JSON.stringify(abas.chamadas.linhas), antes);
+});
+
+test('a gravação cobre toda a largura antiga: nenhuma sobra à direita que confunda uma 2ª execução', () => {
+  const { ctx, abas } = carregar();
+  vm.runInContext(`aba_('chamadas')`, ctx);
+  abas.chamadas.linhas.length = 1;
+  abas.chamadas.linhas.push(['h1', 'c1', data(ctx, 1782000000000), 12, 12, '', 1, T1, 0, 'CLASSE', 'CLASSE']);
+  vm.runInContext('REPARAR_PLANILHA()', ctx);
+  const linha = abas.chamadas.linhas[1];
+  assert.equal(linha[9] === '' || linha[9] === undefined, true, 'a coluna 10 (sobra) precisa estar vazia');
+  assert.match(vm.runInContext('SIMULAR_REPARO_PLANILHA()', ctx), /chamadas\][\s\S]*ANTIGO[^\n]*: 0/);
+});
+
+test('rodar o reparo de novo não duplica os dízimos arquivados', () => {
+  const { ctx, abas } = carregar();
+  vm.runInContext(`aba_('chamadas')`, ctx);
+  abas.chamadas.linhas.length = 1;
+  abas.chamadas.linhas.push(['h2', 'c1', data(ctx, 1782000000000), 13, 105, 40, 0, T2, 0, 'CLASSE', 'CLASSE']);
+  vm.runInContext('REPARAR_PLANILHA()', ctx);
+  // Simula uma execução interrompida: a aba volta ao desenho antigo e o reparo roda outra vez.
+  abas.chamadas.linhas[1] = ['h2', 'c1', data(ctx, 1782000000000), 13, 105, 40, 0, T2, 0, 'CLASSE', 'CLASSE'];
+  vm.runInContext('REPARAR_PLANILHA()', ctx);
+  assert.deepEqual(abas['chamadas (dízimos arquivados)'].linhas.slice(1), [['h2', 40]]);
+});

@@ -93,3 +93,19 @@ test('o modo ranking, que devolvia a planilha para a internet, não existe mais'
   const r = JSON.parse(vm.runInContext('doGet(parametros)', ctx).texto);
   assert.equal(r.linhas, undefined);
 });
+
+test('título com espaço sobrando, caixa ou acento decomposto NÃO bloqueia a sincronização', () => {
+  const { ctx, abas } = carregarScript();
+  enviar(ctx, { alunos: [aluno()] });
+  abas.alunos.linhas[0][10] = 'Excluído  ';        // "Excluído" com acento decomposto e espaços
+  abas.alunos.linhas[0][1] = 'ID DA CLASSE';
+  assert.equal(enviar(ctx, { alunos: [aluno({ uid: 'a2', updatedAt: 300 })] }).ok, true);
+});
+
+test('planilha ocupada: devolve mensagem clara em vez de erro cru', () => {
+  const { ctx } = carregarScript();
+  ctx.LockService = { getScriptLock: () => ({ waitLock() { throw new Error('Timeout'); }, releaseLock() {} }) };
+  const r = enviar(ctx, { alunos: [aluno()] });
+  assert.equal(r.ok, false);
+  assert.match(r.erro, /ocupada/);
+});

@@ -145,7 +145,12 @@ function doGet() {
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(30000);
+  try {
+    lock.waitLock(30000);
+  } catch (errLock) {
+    // Outra sincronização (ou um reparo) está gravando. O app mostra esta mensagem e tenta de novo.
+    return json_({ ok: false, erro: 'A planilha está ocupada com outra sincronização. Tente de novo em instantes.' });
+  }
   try {
     CACHE_LOOKUP_ = {}; // zera cache de lookups para esta execução
     verificarCabecalhos_();
@@ -161,6 +166,12 @@ function doPost(e) {
   }
 }
 
+/** Compara títulos sem se importar com espaço sobrando, caixa ou acento decomposto. */
+function normalizarTitulo_(t) {
+  var s = String(t === undefined || t === null ? '' : t).replace(/\s+/g, ' ').trim().toLowerCase();
+  return s.normalize ? s.normalize('NFC') : s;
+}
+
 /**
  * Confere, ANTES de ler ou gravar, se os títulos de cada aba existente estão onde o app espera.
  * Lança um erro em português, que o app mostra, sem tocar em nada.
@@ -174,7 +185,7 @@ function verificarCabecalhos_() {
     var def = SCHEMA[name];
     var cab = sh.getRange(1, 1, 1, def.titulos.length).getValues()[0];
     for (var i = 0; i < def.titulos.length; i++) {
-      if (String(cab[i]) !== def.titulos[i]) {
+      if (normalizarTitulo_(cab[i]) !== normalizarTitulo_(def.titulos[i])) {
         problemas.push('aba "' + name + '", coluna ' + (i + 1) + ': esperava "' + def.titulos[i] + '"');
         break;
       }
