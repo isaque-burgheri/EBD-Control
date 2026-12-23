@@ -1,0 +1,172 @@
+package com.ebd.controle.ui.screens
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.ebd.controle.data.*
+import com.ebd.controle.ui.FundoEbdViewModel
+import java.text.NumberFormat
+import java.util.Locale
+
+private fun dinheiro(centavos: Long): String =
+    NumberFormat.getCurrencyInstance(Locale("pt", "BR")).format(centavos / 100.0)
+
+@Composable
+fun FundoEbdScreen() {
+    val vm: FundoEbdViewModel = viewModel()
+    val estado by vm.estado.collectAsStateWithLifecycle()
+    var dialogo by remember { mutableStateOf(false) }
+    var estornar by remember { mutableStateOf<LancamentoFundo?>(null) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer
+            )) {
+                Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                    Text("Saldo disponível", style = MaterialTheme.typography.labelLarge)
+                    Text(dinheiro(estado.saldo), style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Receitas", style = MaterialTheme.typography.labelMedium)
+                            Text(dinheiro(estado.receitas), fontWeight = FontWeight.SemiBold)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("Despesas", style = MaterialTheme.typography.labelMedium)
+                            Text(dinheiro(estado.despesas), fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+            Button(onClick = { dialogo = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Add, null)
+                Spacer(Modifier.width(8.dp))
+                Text("Novo lançamento")
+            }
+            Text("Extrato", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        }
+        if (estado.lancamentos.isEmpty()) {
+            item {
+                Text("Nenhum lançamento registrado. Receitas e despesas do Fundo EBD aparecerão aqui.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+        } else {
+            items(estado.lancamentos, key = { it.uid ?: it.id.toString() }) { l ->
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            if (l.tipo == FUNDO_RECEITA) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
+                            contentDescription = null,
+                            tint = if (l.tipo == FUNDO_RECEITA) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(l.descricao, fontWeight = FontWeight.SemiBold)
+                            Text("${l.categoria} • ${l.forma} • ${l.origem}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                (if (l.tipo == FUNDO_RECEITA) "+" else "−") + dinheiro(l.valorCentavos),
+                                fontWeight = FontWeight.Bold,
+                                color = if (l.tipo == FUNDO_RECEITA) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                            )
+                            IconButton(onClick = { estornar = l }) {
+                                Icon(Icons.Default.DeleteOutline, "Estornar lançamento")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (dialogo) {
+        NovoLancamentoDialog(
+            onFechar = { dialogo = false },
+            onSalvar = { tipo, categoria, descricao, valor, forma, origem, obs ->
+                runCatching { vm.salvar(tipo, categoria, descricao, valor, forma, origem, obs) }
+                dialogo = false
+            }
+        )
+    }
+    estornar?.let { alvo ->
+        AlertDialog(
+            onDismissRequest = { estornar = null },
+            title = { Text("Estornar lançamento?") },
+            text = { Text("O registro será marcado como estornado e continuará preservado no histórico e na sincronização.") },
+            confirmButton = {
+                TextButton(onClick = { vm.estornar(alvo); estornar = null }) { Text("Estornar") }
+            },
+            dismissButton = { TextButton(onClick = { estornar = null }) { Text("Cancelar") } }
+        )
+    }
+}
+
+@Composable
+private fun NovoLancamentoDialog(
+    onFechar: () -> Unit,
+    onSalvar: (String, String, String, String, String, String, String) -> Unit
+) {
+    var tipo by remember { mutableStateOf(FUNDO_RECEITA) }
+    var categoria by remember { mutableStateOf("") }
+    var descricao by remember { mutableStateOf("") }
+    var valor by remember { mutableStateOf("") }
+    var forma by remember { mutableStateOf(FUNDO_DINHEIRO) }
+    var origem by remember { mutableStateOf("") }
+    var observacao by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onFechar,
+        title = { Text("Novo lançamento") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = tipo == FUNDO_RECEITA, onClick = { tipo = FUNDO_RECEITA }, label = { Text("Receita") })
+                    FilterChip(selected = tipo == FUNDO_DESPESA, onClick = { tipo = FUNDO_DESPESA }, label = { Text("Despesa") })
+                }
+                OutlinedTextField(categoria, { categoria = it }, label = { Text("Categoria") }, singleLine = true)
+                OutlinedTextField(descricao, { descricao = it }, label = { Text("Descrição") }, singleLine = true)
+                OutlinedTextField(valor, { valor = it }, label = { Text("Valor (ex.: 25,00)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = forma == FUNDO_DINHEIRO, onClick = { forma = FUNDO_DINHEIRO }, label = { Text("Dinheiro") })
+                    FilterChip(selected = forma == FUNDO_PIX, onClick = { forma = FUNDO_PIX }, label = { Text("Pix") })
+                }
+                OutlinedTextField(origem, { origem = it }, label = { Text("Origem / destinatário") }, singleLine = true)
+                OutlinedTextField(observacao, { observacao = it }, label = { Text("Observação") }, minLines = 2)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = categoria.isNotBlank() && descricao.isNotBlank() && valor.isNotBlank(),
+                onClick = { onSalvar(tipo, categoria, descricao, valor, forma, origem, observacao) }
+            ) { Text("Salvar") }
+        },
+        dismissButton = { TextButton(onClick = onFechar) { Text("Cancelar") } }
+    )
+}
