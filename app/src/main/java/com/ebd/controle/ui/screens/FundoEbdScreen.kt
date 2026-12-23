@@ -109,8 +109,7 @@ fun FundoEbdScreen() {
         NovoLancamentoDialog(
             onFechar = { dialogo = false },
             onSalvar = { tipo, categoria, descricao, valor, forma, origem, obs ->
-                runCatching { vm.salvar(tipo, categoria, descricao, valor, forma, origem, obs) }
-                dialogo = false
+                if (vm.salvar(tipo, categoria, descricao, valor, forma, origem, obs)) dialogo = false
             }
         )
     }
@@ -130,7 +129,7 @@ fun FundoEbdScreen() {
 @Composable
 private fun NovoLancamentoDialog(
     onFechar: () -> Unit,
-    onSalvar: (String, String, String, String, String, String, String) -> Unit
+    onSalvar: (String, String, String, String, String, String, String) -> Boolean
 ) {
     var tipo by remember { mutableStateOf(FUNDO_RECEITA) }
     var categoria by remember { mutableStateOf("") }
@@ -139,6 +138,7 @@ private fun NovoLancamentoDialog(
     var forma by remember { mutableStateOf(FUNDO_DINHEIRO) }
     var origem by remember { mutableStateOf("") }
     var observacao by remember { mutableStateOf("") }
+    var erro by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onFechar,
@@ -159,12 +159,13 @@ private fun NovoLancamentoDialog(
                 }
                 OutlinedTextField(origem, { origem = it }, label = { Text("Origem / destinatário") }, singleLine = true)
                 OutlinedTextField(observacao, { observacao = it }, label = { Text("Observação") }, minLines = 2)
+                if (erro) Text("Confira o valor, a categoria e a descrição.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
             TextButton(
                 enabled = categoria.isNotBlank() && descricao.isNotBlank() && valor.isNotBlank(),
-                onClick = { onSalvar(tipo, categoria, descricao, valor, forma, origem, observacao) }
+                onClick = { onSalvar(tipo, categoria, descricao, valor, forma, origem, observacao).also { erro = !it } }
             ) { Text("Salvar") }
         },
         dismissButton = { TextButton(onClick = onFechar) { Text("Cancelar") } }
