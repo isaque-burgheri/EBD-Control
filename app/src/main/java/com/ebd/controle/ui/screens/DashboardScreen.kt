@@ -34,6 +34,7 @@ import com.ebd.controle.data.formatarMoeda
 import com.ebd.controle.ui.DashboardViewModel
 import com.ebd.controle.ui.components.Kicker
 import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.ui.graphics.Color
 import com.ebd.controle.data.FALTAS_PARA_ALERTA
@@ -128,7 +129,8 @@ fun DashboardScreen(nav: NavController) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 listOf(
                     Triple("Relatórios", Icons.Filled.Assessment, "relatorios"),
-                    Triple("Contribuições", Icons.Filled.VolunteerActivism, "contribuicoes"),
+                    Triple("Fundo EBD", Icons.Filled.AccountBalanceWallet, "fundo"),
+                    Triple("Contribuições antigas", Icons.Filled.VolunteerActivism, "contribuicoes"),
                     Triple("Classes", Icons.Filled.School, "classes"),
                     Triple("Aniversários", Icons.Filled.Cake, "aniversarios"),
                     Triple("Faltantes", Icons.Filled.PersonSearch, "faltantes"),
@@ -159,9 +161,8 @@ private fun DestaqueChamada(ultimaData: Long?, onClick: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             Text(
                 text = buildAnnotatedString {
-                    append("Escola ")
-                    withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = Realce)) { append("Bíblica") }
-                    append("\nDominical")
+                    append("EBD ")
+                    withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = Realce)) { append("Presente") }
                 },
                 style = MaterialTheme.typography.displaySmall,
                 color = texto
