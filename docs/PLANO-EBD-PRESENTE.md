@@ -4,6 +4,24 @@
 **Repositório:** EBD-Control  
 **Branch de trabalho:** feature/ebd-presente
 
+## Estado da implementação (branch feature/ebd-presente)
+
+Já implementado nesta branch:
+- Room 10 → 11 com criação não destrutiva da tabela `lancamentos_fundo`.
+- Receitas e despesas em centavos, cálculo de saldo, estorno lógico e extrato.
+- Backup versão 5, mantendo leitura de backups versão 4.
+- Payload e merge por UID para sincronização; aba `lancamentosFundo` adicionada ao fim do esquema do Apps Script.
+- Proteção para identificar Apps Script antigo e não informar sincronização bem-sucedida sem suporte ao Fundo EBD.
+- Tela de Fundo EBD, filtros por tipo e compartilhamento da prestação de contas.
+- Cálculo trimestral de 80% para Revista Presente, professores sempre elegíveis e tela de controle de entrega.
+- Pontuação fora da navegação, com tabelas antigas mantidas.
+
+Próximas entregas:
+- Rodar CI e corrigir eventuais falhas de compilação/testes.
+- Implementar metas de expansão por trimestre e controle de pedido/recebimento de revistas.
+- Completar relatórios de crescimento, permanência e sustentabilidade do fundo.
+- Validar a migração em banco real de versão 10 e a atualização do Apps Script em cópia da planilha antes da distribuição do APK.
+
 ## 1. Visão do produto
 
 O aplicativo deixa de ser centrado em pontuação e passa a apoiar a administração da Escola Bíblica Dominical (EBD), a distribuição gratuita de revistas, o Fundo de Apoio à EBD e o acompanhamento do crescimento.
