@@ -75,6 +75,8 @@ class FundoEbdTest : BaseBancoTest() {
         val lista = payload.getJSONArray("lancamentosFundo")
         assertEquals(1, lista.length())
         assertEquals(5000L, lista.getJSONObject(0).getLong("valorCentavos"))
+        val pedidos = payload.getJSONArray("pedidosRevistas")
+        assertEquals(0, pedidos.length())
     }
     @Test
     fun backupVersaoQuatroContinuaRestauravelSemLancarMovimentos() = runBlocking {
@@ -87,6 +89,36 @@ class FundoEbdTest : BaseBancoTest() {
         val legado = lerBackup(atual.toString())
         assertEquals(1, legado.classes.size)
         assertEquals(0, legado.lancamentosFundo.size)
+        assertEquals(0, legado.pedidosRevistas.size)
+    }
+
+    @Test
+    fun pedidoRevistaAvancaDePlanejadoParaPedidoERecebidoEVaiParaBackup() = runBlocking {
+        val origem = Celular()
+        origem.repo.salvarPedidoRevista(
+            PedidoRevista(
+                ano = 2027, trimestre = 1, faixaEtaria = "Adultos",
+                quantidade = 18, valorUnitarioCentavos = 1500,
+                fornecedor = "Editora", observacao = "Reservar professores primeiro"
+            )
+        )
+        var pedido = origem.db.pedidoRevistaDao().todosIncl().single()
+        assertEquals(PEDIDO_PLANEJADO, pedido.status)
+        origem.repo.atualizarStatusPedidoRevista(pedido, PEDIDO_REALIZADO)
+        pedido = origem.db.pedidoRevistaDao().porUid(pedido.uid!!)!!
+        assertEquals(PEDIDO_REALIZADO, pedido.status)
+        origem.repo.atualizarStatusPedidoRevista(pedido, PEDIDO_RECEBIDO)
+        pedido = origem.db.pedidoRevistaDao().porUid(pedido.uid!!)!!
+        assertEquals(PEDIDO_RECEBIDO, pedido.status)
+        assertNotNull(pedido.dataRecebimento)
+
+        val backup = lerBackup(exportarBackup(origem.repo))
+        val destino = Celular()
+        destino.repo.restaurarDeBackup(backup)
+        val restaurado = destino.db.pedidoRevistaDao().todosIncl().single()
+        assertEquals(pedido.uid, restaurado.uid)
+        assertEquals(PEDIDO_RECEBIDO, restaurado.status)
+        assertEquals(18, restaurado.quantidade)
     }
 
 }
