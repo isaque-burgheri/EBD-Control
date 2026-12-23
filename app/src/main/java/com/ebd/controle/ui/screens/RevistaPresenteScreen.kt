@@ -53,13 +53,17 @@ fun RevistaPresenteScreen() {
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         IndicadorRevista("Novos", estado.alunosNovos.toString(), Modifier.weight(1f))
-                        IndicadorRevista("Retidos", estado.alunosRetidos.toString(), Modifier.weight(1f))
+                        IndicadorRevista("Permanência", estado.alunosRetidos.toString(), Modifier.weight(1f))
                         IndicadorRevista("Frequência", "${estado.frequenciaMedia}%", Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "Planejamento inicial: reservar ${estado.professores.size} revistas para professores e até ${estado.elegiveis} para alunos.",
                         style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "Novos = primeira presença registrada no trimestre. Permanência = alunos com presença neste e no trimestre anterior.",
+                        style = MaterialTheme.typography.labelSmall
                     )
                 }
             }
