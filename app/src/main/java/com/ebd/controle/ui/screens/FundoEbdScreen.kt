@@ -104,6 +104,14 @@ fun FundoEbdScreen() {
                         appendLine("Despesas: ${dinheiro(despesasVisiveis)}")
                         appendLine("Resultado do período: ${dinheiro(receitasVisiveis - despesasVisiveis)}")
                         appendLine()
+                        appendLine("RESUMO POR CATEGORIA")
+                        visiveis.groupBy { it.categoria }.toSortedMap().forEach { (categoria, itens) ->
+                            val receitas = itens.filter { it.tipo == FUNDO_RECEITA }.sumOf { it.valorCentavos }
+                            val despesas = itens.filter { it.tipo == FUNDO_DESPESA }.sumOf { it.valorCentavos }
+                            appendLine("$categoria | Receitas: ${dinheiro(receitas)} | Despesas: ${dinheiro(despesas)}")
+                        }
+                        appendLine()
+                        appendLine("LANÇAMENTOS")
                         visiveis.forEach {
                             appendLine("${if (it.tipo == FUNDO_RECEITA) "RECEITA" else "DESPESA"} | ${formatarData(it.dataCompetencia)} | ${it.categoria} | ${it.descricao} | ${dinheiro(it.valorCentavos)}")
                         }
