@@ -7,13 +7,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.HowToReg
-import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.HowToReg
-import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -46,9 +46,7 @@ private val bottomItems = listOf(
     NavItem("chamada", "Chamada", Icons.Filled.HowToReg, Icons.Outlined.HowToReg),
     NavItem("membros", "Membros", Icons.Filled.Groups, Icons.Outlined.Groups),
     NavItem("visitantes", "Visitantes", Icons.Filled.PersonAdd, Icons.Outlined.PersonAdd),
-    // Pontuação entrou no lugar de Finanças: é a tela usada toda semana e antes só
-    // se chegava nela por atalho no Dashboard.
-    NavItem("pontos", "Pontuação", Icons.Filled.EmojiEvents, Icons.Outlined.EmojiEvents)
+    NavItem("fundo", "Fundo EBD", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet)
 )
 
 private val titulos = mapOf(
@@ -57,7 +55,8 @@ private val titulos = mapOf(
     "membros" to "Membros",
     "visitantes" to "Visitantes",
     "relatorios" to "Relatórios",
-    "pontos" to "Pontuação",
+    "pontos" to "Histórico de pontuação",
+    "fundo" to "Fundo EBD",
     "contribuicoes" to "Contribuições",
     "classes" to "Classes",
     "aniversarios" to "Aniversariantes",
@@ -156,7 +155,9 @@ fun AppRoot() {
             composable("membros") { MembrosScreen() }
             composable("visitantes") { VisitantesScreen() }
             composable("relatorios") { RelatoriosScreen() }
+            // A rota de pontuação é mantida apenas para compatibilidade; não aparece na navegação.
             composable("pontos") { PontuacaoScreen() }
+            composable("fundo") { FundoEbdScreen() }
             composable("contribuicoes") { ContribuicoesScreen() }
             composable("classes") { ClassesScreen() }
             composable("aniversarios") { AniversariantesScreen() }
