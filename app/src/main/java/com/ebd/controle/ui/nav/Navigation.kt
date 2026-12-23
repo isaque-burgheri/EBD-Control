@@ -50,14 +50,14 @@ private val bottomItems = listOf(
 )
 
 private val titulos = mapOf(
-    "dashboard" to "EBD Controle",
+    "dashboard" to "EBD Presente",
     "chamada" to "Chamada",
     "membros" to "Membros",
     "visitantes" to "Visitantes",
     "relatorios" to "Relatórios",
     "pontos" to "Histórico de pontuação",
     "fundo" to "Fundo EBD",
-    "contribuicoes" to "Contribuições",
+    "contribuicoes" to "Contribuições históricas",
     "classes" to "Classes",
     "aniversarios" to "Aniversariantes",
     "faltantes" to "Faltantes",
