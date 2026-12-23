@@ -30,12 +30,12 @@ class RespostaDaPlanilhaTest : BaseBancoTest() {   // Robolectric: org.json real
 
     @Test
     fun respostaDoPostEhAceita() {
-        val d = SyncEngine.interpretar("""{"ok":true,"dados":{"classes":[],"alunos":[],"lancamentosFundo":[],"pedidosRevistas":[]}}""")
+        val d = SyncEngine.interpretar("""{"ok":true,"dados":{"classes":[],"alunos":[],undefined,"pedidosRevistas":[]}}""")
         assertTrue(d.has("alunos"))
     }
 
     @Test
     fun respostaDoGetEhAceita() {
-        assertTrue(SyncEngine.interpretar("""{"classes":[],"alunos":[],"lancamentosFundo":[]}""").has("classes"))
+        assertTrue(SyncEngine.interpretar("""{"classes":[],"alunos":[],"lancamentosFundo":[],"pedidosRevistas":[]}""").has("classes"))
     }
 }
