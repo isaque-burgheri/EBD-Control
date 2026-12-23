@@ -1,7 +1,6 @@
 # EBD Presente — App Android
 
-Aplicativo de gestão da **Escola Bíblica Dominical**: classes, membros, chamada, pontuação e
-ranking, relatórios, visitantes, aniversariantes e a ajuda de custo dos professores.
+Aplicativo de gestão da **Escola Bíblica Dominical**: classes, membros, chamada, Programa Revista Presente, Fundo EBD, relatórios, visitantes, aniversariantes e histórico legado de pontuação.
 
 Funciona **offline** (os dados ficam no celular) e, se quiser, **sincroniza entre vários
 celulares** por uma planilha do Google. Feito para três pessoas numa igreja, com cerca de 60
