@@ -160,7 +160,7 @@ class SyncManager(
         internal val TABELAS = arrayOf(
             "classes", "alunos", "chamadas", "presencas", "visitantes",
             "criterios_pontuacao", "pontos_lancamentos", "revistas_alunos",
-            "contribuicoes_professores"
+            "contribuicoes_professores", "lancamentos_fundo"
         )
     }
 }
