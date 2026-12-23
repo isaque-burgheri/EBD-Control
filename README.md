@@ -65,7 +65,7 @@ Vários celulares compartilham os mesmos dados por uma planilha, via Google Apps
 
 **Atualização do EBD Presente:** antes de usar o Fundo EBD em vários celulares, atualize o
 `appscript/Code.gs` com a versão deste repositório e publique uma **nova versão** da mesma implantação.
-A aba `lancamentosFundo` será criada automaticamente. O app identifica um script antigo e não marca
+As abas `lancamentosFundo` e `pedidosRevistas` serão criadas automaticamente. O app identifica um script antigo e não marca
 uma sincronização incompleta como sucesso.
 
 **Como funciona:** o app envia o que tem; o script mescla por `uid` com a regra **"última
@@ -81,7 +81,7 @@ com `deleted = 1`), é assim que ela chega aos outros celulares. Sincroniza ao a
 - Fuso da planilha em `(GMT-03:00) São Paulo` (**Arquivo → Configurações**), senão as datas
   deslocam um dia.
 - Abas: `classes`, `alunos`, `chamadas`, `presencas`, `revistasAlunos`, `criterios`, `pontos`,
-  `contribuicoes`, `visitantes`, `lancamentosFundo`.
+  `contribuicoes`, `visitantes`, `lancamentosFundo`, `pedidosRevistas`.
 - Faça uma cópia da planilha antes de qualquer reparo. `appscript/Diagnostico.gs` só lê e conta
   problemas; `appscript/Reparo.gs` conserta planilha no desenho antigo (simule antes).
 
@@ -183,7 +183,7 @@ anterior.
 └── CLAUDE.md                   # decisões de projeto e armadilhas
 ```
 
-**Banco (Room):** versão **11**, com migração por versão, sem nunca apagar dados. Instalação
+**Banco (Room):** versão **12**, com migração por versão, sem nunca apagar dados. Instalação
 limpa não roda migração: o que precisa existir num banco novo (como os critérios de pontuação
 padrão) vai no `onCreate`.
 
