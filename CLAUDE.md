@@ -1,7 +1,7 @@
 # EBD Controle — notas para quem for mexer
 
 App Android (Kotlin + Compose) de gestão da Escola Bíblica Dominical: classes,
-membros, chamada, pontuação/ranking, relatórios e a ajuda de custo dos professores.
+membros, chamada, Revista Presente, Fundo EBD e relatórios. Pontuação/ranking é legado arquivado.
 
 Este arquivo guarda o que **não dá para deduzir lendo o código** — as decisões que já
 foram tomadas e os erros que já custaram caro. O resto está nos comentários do código,
@@ -170,3 +170,22 @@ Código, comentários e commits em **português**. Nomes de identificadores tamb
 - Regras puras com testes: `Faltas.kt` (5 faltas seguidas), `WhatsApp.kt` (formatos de telefone),
   `LembreteChamada` (10h20 de domingo), `RankingImagem.kt`.
 - ViewModels: um arquivo por tela em `ui/`; `Comum.kt` guarda `repo()` e `stateInDefault`.
+
+
+## Fundo EBD (Room 11)
+A tabela `lancamentos_fundo` é um caixa independente. Valores são armazenados em centavos
+(`valorCentavos`, INTEGER), nunca em ponto flutuante. Receita e despesa são movimentos
+separados; correção é estorno lógico (`deleted = 1`) e novo lançamento, sem apagar trilha.
+
+A migração 10 -> 11 só cria a tabela. Não converte automaticamente ofertas de `chamadas`
+nem contribuições de `contribuicoes_professores`: são registros de naturezas diferentes.
+A nova aba `lancamentosFundo` foi adicionada ao FINAL do `SCHEMA` do Apps Script para não
+mover nenhuma coluna das abas já existentes.
+
+Ao alterar o Fundo, atualizar em conjunto:
+- `FundoEbd.kt` (entidade/DAO);
+- `AppDatabase.kt` (versão, migração e DAO);
+- `Repository.kt` (carimbo, backup, payload e merge por uid);
+- `Backup.kt` (versão 5);
+- `appscript/Code.gs` e `SyncManager.TABELAS`;
+- testes de saldo, estorno, backup, sync e `TabelasObservadasTest`.
