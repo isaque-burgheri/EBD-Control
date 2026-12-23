@@ -7,7 +7,7 @@ import com.ebd.controle.EBDApp
 import com.ebd.controle.data.*
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -22,8 +22,7 @@ data class FundoUi(
 class FundoEbdViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = app.repo()
 
-    val estado: StateFlow<FundoUi> = combine(repo.lancamentosFundo) { listas ->
-        val itens = listas.first()
+    val estado: StateFlow<FundoUi> = repo.lancamentosFundo.map { itens ->
         FundoUi(
             lancamentos = itens,
             receitas = itens.filter { it.tipo == FUNDO_RECEITA }.sumOf { it.valorCentavos },
@@ -34,17 +33,21 @@ class FundoEbdViewModel(app: Application) : AndroidViewModel(app) {
     fun salvar(
         tipo: String, categoria: String, descricao: String, valor: String,
         forma: String, origem: String, observacao: String
-    ) = viewModelScope.launch {
+    ): Boolean {
         val centavos = valor.trim().replace(".", "").replace(",", ".").toBigDecimalOrNull()
-            ?.movePointRight(2)?.toLong() ?: throw IllegalArgumentException("Valor inválido.")
-        repo.salvarLancamentoFundo(
-            LancamentoFundo(
-                tipo = tipo, categoria = categoria.trim(), descricao = descricao.trim(),
-                valorCentavos = centavos, dataCompetencia = System.currentTimeMillis(),
-                dataLancamento = System.currentTimeMillis(), forma = forma,
-                origem = origem.trim(), observacao = observacao.trim()
+            ?.movePointRight(2)?.toLong() ?: return false
+        if (centavos <= 0L || categoria.isBlank() || descricao.isBlank()) return false
+        viewModelScope.launch {
+            repo.salvarLancamentoFundo(
+                LancamentoFundo(
+                    tipo = tipo, categoria = categoria.trim(), descricao = descricao.trim(),
+                    valorCentavos = centavos, dataCompetencia = System.currentTimeMillis(),
+                    dataLancamento = System.currentTimeMillis(), forma = forma,
+                    origem = origem.trim(), observacao = observacao.trim()
+                )
             )
-        )
+        }
+        return true
     }
 
     fun estornar(lancamento: LancamentoFundo) = viewModelScope.launch {
