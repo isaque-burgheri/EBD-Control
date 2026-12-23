@@ -185,7 +185,9 @@ fun FundoEbdScreen() {
         NovoLancamentoDialog(
             onFechar = { dialogo = false },
             onSalvar = { tipo, categoria, descricao, valor, forma, origem, obs, data ->
-                if (vm.salvar(tipo, categoria, descricao, valor, forma, origem, obs, data)) dialogo = false
+                val salvo = vm.salvar(tipo, categoria, descricao, valor, forma, origem, obs, data)
+                if (salvo) dialogo = false
+                salvo
             }
         )
     }
