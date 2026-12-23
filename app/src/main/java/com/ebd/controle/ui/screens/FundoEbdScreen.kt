@@ -1,6 +1,8 @@
 package com.ebd.controle.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -225,6 +227,16 @@ private fun NovoLancamentoDialog(
                     FilterChip(selected = tipo == FUNDO_DESPESA, onClick = { tipo = FUNDO_DESPESA }, label = { Text("Despesa") })
                 }
                 OutlinedTextField(categoria, { categoria = it }, label = { Text("Categoria") }, singleLine = true)
+                val categoriasSugeridas = if (tipo == FUNDO_RECEITA)
+                    listOf("Mantenedores", "Ofertas EBD", "Doações", "Patrocínio de classe", "Campanha trimestral")
+                else listOf("Revistas de alunos", "Revistas de professores", "Material didático", "Frete", "Outros")
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    categoriasSugeridas.forEach { sugestao ->
+                        FilterChip(selected = categoria == sugestao, onClick = { categoria = sugestao },
+                            label = { Text(sugestao) })
+                    }
+                }
                 OutlinedTextField(descricao, { descricao = it }, label = { Text("Descrição") }, singleLine = true)
                 OutlinedTextField(valor, { valor = it }, label = { Text("Valor (ex.: 25,00)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
