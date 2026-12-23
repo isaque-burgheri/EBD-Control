@@ -124,6 +124,13 @@ var SCHEMA = {
     apoio:   [
       { titulo: 'Classe', lookupCol: 'classeUid', lookupAba: 'classes', lookupChave: 'uid', lookupValor: 'nome' }
     ]
+  },
+  // Nova aba, adicionada ao final para não alterar a posição das colunas existentes.
+  lancamentosFundo: {
+    campos:  ['uid','tipo','categoria','descricao','valorCentavos','dataCompetencia','dataLancamento','forma','origem','observacao','updatedAt','deleted'],
+    titulos: ['ID','Tipo','Categoria','Descrição','Valor (centavos)','Data de competência','Data do lançamento','Forma','Origem','Observação','Atualizado em','Excluído'],
+    datas:   { dataCompetencia: true, dataLancamento: true },
+    apoio:   []
   }
 };
 
