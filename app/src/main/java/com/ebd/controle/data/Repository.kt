@@ -22,6 +22,7 @@ class Repository(private val db: AppDatabase) {
     private val visitanteDao = db.visitanteDao()
     private val contribuicaoDao = db.contribuicaoDao()
     private val fundoDao = db.lancamentoFundoDao()
+    private val pedidoRevistaDao = db.pedidoRevistaDao()
 
     private fun novoUid() = UUID.randomUUID().toString()
 
@@ -51,7 +52,8 @@ class Repository(private val db: AppDatabase) {
             pontoDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
             visitanteDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
             contribuicaoDao.todasIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
-            fundoDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L
+            fundoDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
+            pedidoRevistaDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L
         )
         ultimoCarimbo.updateAndGet { maxOf(it, maior) }
     }
@@ -382,6 +384,35 @@ class Repository(private val db: AppDatabase) {
         return receitas to despesas
     }
 
+    suspend fun salvarPedidoRevista(p: PedidoRevista): Long {
+        require(p.ano >= 2020 && p.trimestre in 1..4) { "Período inválido." }
+        require(p.quantidade > 0) { "A quantidade deve ser maior que zero." }
+        require(p.valorUnitarioCentavos >= 0L) { "O valor unitário não pode ser negativo." }
+        val uid = p.uid ?: novoUid()
+        val agora = agora()
+        return if (p.id == 0L) {
+            pedidoRevistaDao.inserir(p.copy(uid = uid, updatedAt = agora, deleted = false))
+        } else {
+            pedidoRevistaDao.atualizar(p.copy(uid = uid, updatedAt = agora, deleted = false))
+            p.id
+        }
+    }
+
+    suspend fun atualizarStatusPedidoRevista(p: PedidoRevista, status: String) {
+        require(status in setOf(PEDIDO_PLANEJADO, PEDIDO_REALIZADO, PEDIDO_RECEBIDO)) { "Status inválido." }
+        val agora = agora()
+        pedidoRevistaDao.atualizar(
+            p.copy(
+                status = status,
+                dataPedido = if (status == PEDIDO_REALIZADO && p.dataPedido == 0L) agora else p.dataPedido,
+                dataRecebimento = if (status == PEDIDO_RECEBIDO) agora else p.dataRecebimento,
+                updatedAt = agora
+            )
+        )
+    }
+
+    val pedidosRevistas = pedidoRevistaDao.observarTodos()
+
     // ---------------- Visitantes ----------------
     val visitantes = visitanteDao.observarTodos()
     suspend fun listarVisitantes() = visitanteDao.listarTodos()
@@ -417,7 +448,8 @@ class Repository(private val db: AppDatabase) {
         criterios = criterioDao.todosIncl(),
         pontos = pontoDao.todosIncl(),
         contribuicoes = contribuicaoDao.todasIncl(),
-        lancamentosFundo = fundoDao.todosIncl()
+        lancamentosFundo = fundoDao.todosIncl(),
+        pedidosRevistas = pedidoRevistaDao.todosIncl()
     )
 
     /**
@@ -439,6 +471,7 @@ class Repository(private val db: AppDatabase) {
         d.pontos.forEach { pontoDao.inserir(it) }
         d.contribuicoes.forEach { contribuicaoDao.inserir(it) }
         d.lancamentosFundo.forEach { fundoDao.inserir(it) }
+        d.pedidosRevistas.forEach { pedidoRevistaDao.inserir(it) }
     }
 
     /** Apaga TODOS os dados (restauração de backup / inicializar pela nuvem). */
@@ -446,7 +479,7 @@ class Repository(private val db: AppDatabase) {
         presencaDao.deletarTudo(); chamadaDao.deletarTudo(); visitanteDao.deletarTudo()
         revistaAlunoDao.deletarTudo()
         pontoDao.deletarTudo(); criterioDao.deletarTudo()
-        contribuicaoDao.deletarTudo(); fundoDao.deletarTudo()
+        contribuicaoDao.deletarTudo(); fundoDao.deletarTudo(); pedidoRevistaDao.deletarTudo()
         alunoDao.deletarTudo(); classeDao.deletarTudo()
     }
 
@@ -464,11 +497,11 @@ class Repository(private val db: AppDatabase) {
             RetratoDoBanco(
                 classeDao.todosIncl(), alunoDao.todosIncl(), chamadaDao.todosIncl(),
                 presencaDao.todosIncl(), revistaAlunoDao.todosIncl(), criterioDao.todosIncl(),
-                pontoDao.todosIncl(), visitanteDao.todosIncl(), contribuicaoDao.todasIncl(), fundoDao.todosIncl()
+                pontoDao.todosIncl(), visitanteDao.todosIncl(), contribuicaoDao.todasIncl(), fundoDao.todosIncl(), pedidoRevistaDao.todosIncl()
             )
         }
         val cls = r.cls; val alu = r.alu; val cha = r.cha; val pre = r.pre; val rev = r.rev
-        val cri = r.cri; val pts = r.pts; val vis = r.vis; val ctb = r.ctb; val fundo = r.fundo
+        val cri = r.cri; val pts = r.pts; val vis = r.vis; val ctb = r.ctb; val fundo = r.fundo; val pedidos = r.pedidos
 
         val uidClasse = cls.associate { it.id to (it.uid ?: "") }
         val uidAluno = alu.associate { it.id to (it.uid ?: "") }
@@ -537,6 +570,16 @@ class Repository(private val db: AppDatabase) {
                 .put("dataCompetencia", it.dataCompetencia).put("dataLancamento", it.dataLancamento)
                 .put("forma", it.forma).put("origem", it.origem).put("observacao", it.observacao)
                 .put("updatedAt", it.updatedAt ?: 0L).put("deleted", b(it.deleted))) }
+        })
+        root.put("pedidosRevistas", JSONArray().apply {
+            pedidos.forEach { put(JSONObject()
+                .put("uid", it.uid).put("ano", it.ano).put("trimestre", it.trimestre)
+                .put("faixaEtaria", it.faixaEtaria).put("quantidade", it.quantidade)
+                .put("valorUnitarioCentavos", it.valorUnitarioCentavos).put("fornecedor", it.fornecedor)
+                .put("status", it.status).put("dataPedido", it.dataPedido)
+                .put("dataRecebimento", it.dataRecebimento ?: JSONObject.NULL)
+                .put("observacao", it.observacao).put("updatedAt", it.updatedAt ?: 0L)
+                .put("deleted", b(it.deleted))) }
         })
         root.put("contribuicoes", JSONArray().apply {
             ctb.forEach { put(JSONObject()
@@ -688,6 +731,23 @@ class Repository(private val db: AppDatabase) {
             else if (rUpd > (local.updatedAt ?: 0L)) fundoDao.atualizar(linha.copy(id = local.id))
         }
 
+        // PEDIDOS DE REVISTAS
+        eachObj(dados.optJSONArray("pedidosRevistas")) { o ->
+            val uid = jStr(o, "uid"); if (uid.isBlank()) return@eachObj
+            val rUpd = jLong(o, "updatedAt"); val rDel = jBool(o, "deleted")
+            val local = pedidoRevistaDao.porUid(uid)
+            val linha = PedidoRevista(
+                ano = jLong(o, "ano").toInt(), trimestre = jLong(o, "trimestre").toInt(),
+                faixaEtaria = jStr(o, "faixaEtaria"), quantidade = jLong(o, "quantidade").toInt(),
+                valorUnitarioCentavos = jLong(o, "valorUnitarioCentavos"),
+                fornecedor = jStr(o, "fornecedor"), status = jStr(o, "status").ifBlank { PEDIDO_PLANEJADO },
+                dataPedido = jLong(o, "dataPedido"), dataRecebimento = o.optLong("dataRecebimento").takeIf { it > 0L },
+                observacao = jStr(o, "observacao"), uid = uid, updatedAt = rUpd, deleted = rDel
+            )
+            if (local == null) pedidoRevistaDao.inserir(linha)
+            else if (rUpd > (local.updatedAt ?: 0L)) pedidoRevistaDao.atualizar(linha.copy(id = local.id))
+        }
+
         // CONTRIBUIÇÕES DOS PROFESSORES
         eachObj(dados.optJSONArray("contribuicoes")) { o ->
             val uid = jStr(o, "uid"); if (uid.isBlank()) return@eachObj
@@ -763,5 +823,6 @@ private fun jDouble(o: JSONObject, k: String): Double = when (val v = o.opt(k)) 
 private class RetratoDoBanco(
     val cls: List<Classe>, val alu: List<Aluno>, val cha: List<Chamada>, val pre: List<Presenca>,
     val rev: List<RevistaAluno>, val cri: List<CriterioPontuacao>, val pts: List<PontoLancamento>,
-    val vis: List<Visitante>, val ctb: List<ContribuicaoProfessor>, val fundo: List<LancamentoFundo>
+    val vis: List<Visitante>, val ctb: List<ContribuicaoProfessor>, val fundo: List<LancamentoFundo>,
+    val pedidos: List<PedidoRevista>
 )
