@@ -67,6 +67,11 @@ fun RevistaPresenteScreen() {
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
+                        "Cobertura da gratuidade: ${estado.entregues}/${estado.alunos.size} alunos (${estado.coberturaGratuidade}%).",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
                         "Planejamento inicial: reservar ${estado.professores.size} revistas para professores e até ${estado.elegiveis} para alunos.",
                         style = MaterialTheme.typography.bodySmall
                     )
