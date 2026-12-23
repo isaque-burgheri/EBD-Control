@@ -2,7 +2,7 @@ name: Gerar APK
 
 on:
   push:
-    branches: [master]
+    branches: [master, feature/ebd-presente]
     paths:
       - 'app/**'
       - '*.gradle.kts'
