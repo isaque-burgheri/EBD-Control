@@ -126,13 +126,13 @@ private fun CartaoRevista(item: AlunoRevistaUi, onEntrega: () -> Unit, professor
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (!item.entregue && (professor || item.elegivel)) {
+            if (!item.entregue) {
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = onEntrega, modifier = Modifier.fillMaxWidth()) {
                     Text("Registrar entrega gratuita")
                 }
             } else if (!professor && !item.elegivel && !item.entregue) {
-                Text("Ainda não atingiu o critério. A revista continua acessível; a frequência define a prioridade da distribuição gratuita nesta etapa.",
+                Text("Ainda não atingiu 80%. Pode ser contemplado conforme a disponibilidade do fundo e a meta de expansão aprovada.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
