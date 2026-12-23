@@ -84,14 +84,18 @@ class RevistaPresenteViewModel(app: Application) : AndroidViewModel(app) {
         val intervalo = p.intervalo()
         val intervaloAnterior = p.anterior().intervalo()
         val aulas = chamadas.filter { it.data >= intervalo.first && it.data < intervalo.last + 1 }
+        val idsAlunosRegulares = alunos.filter { it.ativo && !it.professor }.map { it.id }.toSet()
         val datasChamada = chamadas.associate { it.id to it.data }
-        val presencasAtuais = presencas.filter { it.chamadaId in aulas.map { aula -> aula.id }.toSet() }
+        val idsAulasAtuais = aulas.map { it.id }.toSet()
+        val presencasAtuais = presencas.filter {
+            it.chamadaId in idsAulasAtuais && it.alunoId in idsAlunosRegulares
+        }
         val alunosComPresencaAtual = presencasAtuais.filter { it.presente }.map { it.alunoId }.toSet()
         val idsAulasAnteriores = chamadas.filter {
             it.data >= intervaloAnterior.first && it.data < intervaloAnterior.last + 1
         }.map { it.id }.toSet()
         val alunosComPresencaAnterior = presencas.filter {
-            it.presente && it.chamadaId in idsAulasAnteriores
+            it.presente && it.chamadaId in idsAulasAnteriores && it.alunoId in idsAlunosRegulares
         }.map { it.alunoId }.toSet()
         val primeiraPresencaPorAluno = presencas.filter { it.presente }
             .mapNotNull { pres -> datasChamada[pres.chamadaId]?.let { pres.alunoId to it } }
@@ -122,7 +126,7 @@ class RevistaPresenteViewModel(app: Application) : AndroidViewModel(app) {
             alunos = alunosAtivos.sortedBy { it.aluno.nome },
             professores = itens.filter { it.professor }.sortedBy { it.aluno.nome },
             alunosNovos = alunosAtivos.count { primeiraPresencaPorAluno[it.aluno.id]?.let { data -> data >= intervalo.first && data < intervalo.last + 1 } == true },
-            alunosRetidos = alunosComPresencaAtual.intersect(alunosComPresencaAnterior).count { id -> alunosAtivos.any { it.aluno.id == id } },
+            alunosRetidos = alunosComPresencaAtual.intersect(alunosComPresencaAnterior).size,
             frequenciaMedia = frequenciaMedia
         )
     }.stateInDefault(viewModelScope, RevistaPresenteUi())
