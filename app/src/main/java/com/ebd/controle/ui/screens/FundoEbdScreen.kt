@@ -132,6 +132,12 @@ fun FundoEbdScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium)
             }
+        } else if (visiveis.isEmpty()) {
+            item {
+                Text("Nenhum lançamento encontrado com estes filtros.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium)
+            }
         } else {
             items(visiveis, key = { it.uid ?: it.id.toString() }) { l ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
