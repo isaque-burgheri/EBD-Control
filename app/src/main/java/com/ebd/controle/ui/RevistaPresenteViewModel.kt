@@ -58,6 +58,7 @@ data class RevistaPresenteUi(
     val elegiveis: Int get() = alunos.count { it.elegivel }
     val entregues: Int get() = alunos.count { it.entregue }
     val professoresAtendidos: Int get() = professores.count { it.entregue }
+    val coberturaGratuidade: Int get() = if (alunos.isEmpty()) 0 else entregues * 100 / alunos.size
 }
 
 class RevistaPresenteViewModel(app: Application) : AndroidViewModel(app) {
