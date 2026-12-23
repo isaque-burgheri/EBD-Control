@@ -1,10 +1,11 @@
 package com.ebd.controle.data.network
 
+import com.ebd.controle.data.BaseBancoTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
-class SyncEngineContratoTest {
+class SyncEngineContratoTest : BaseBancoTest() {
     @Test
     fun exigeAbaDoFundoAntesDeConfirmarSincronizacao() {
         val dados = SyncEngine.interpretar(
