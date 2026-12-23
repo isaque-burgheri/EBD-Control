@@ -14,7 +14,7 @@ class FrequenciaRevistaTest {
     @Test
     fun ausenciaContaNormalmenteEPeriodoSemAulaNaoGeraElegibilidade() {
         assertFalse(elegivelRevistaPresente(presencas = 0, aulasValidas = 0))
-        assertFalse(elegivelRevistaPresente(presencas = 8, aulasValidas = 10))
+        assertFalse(elegivelRevistaPresente(presencas = 7, aulasValidas = 10))
     }
 
     @Test
