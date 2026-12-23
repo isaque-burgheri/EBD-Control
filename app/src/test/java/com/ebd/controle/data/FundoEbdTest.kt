@@ -76,4 +76,17 @@ class FundoEbdTest : BaseBancoTest() {
         assertEquals(1, lista.length())
         assertEquals(5000L, lista.getJSONObject(0).getLong("valorCentavos"))
     }
+    @Test
+    fun backupVersaoQuatroContinuaRestauravelSemLancarMovimentos() = runBlocking {
+        val origem = Celular()
+        origem.repo.salvarClasse(Classe(nome = "Jovens"))
+        val atual = org.json.JSONObject(exportarBackup(origem.repo))
+        atual.put("versao", 4)
+        atual.remove("lancamentosFundo")
+
+        val legado = lerBackup(atual.toString())
+        assertEquals(1, legado.classes.size)
+        assertEquals(0, legado.lancamentosFundo.size)
+    }
+
 }
