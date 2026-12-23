@@ -88,6 +88,9 @@ object SyncEngine {
         if (dados == null || dados.optJSONArray("classes") == null || dados.optJSONArray("alunos") == null) {
             throw IllegalStateException("Resposta inesperada da planilha. Confira a URL do Apps Script.")
         }
+        if (dados.optJSONArray("lancamentosFundo") == null) {
+            throw IllegalStateException("Apps Script desatualizado. Atualize o Code.gs para habilitar a sincronização do Fundo EBD.")
+        }
         return dados
     }
 }
