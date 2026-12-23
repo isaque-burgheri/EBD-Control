@@ -57,6 +57,7 @@ private val titulos = mapOf(
     "relatorios" to "Relatórios",
     "pontos" to "Histórico de pontuação",
     "fundo" to "Fundo EBD",
+    "revista" to "Revista Presente",
     "contribuicoes" to "Contribuições históricas",
     "classes" to "Classes",
     "aniversarios" to "Aniversariantes",
@@ -158,6 +159,7 @@ fun AppRoot() {
             // A rota de pontuação é mantida apenas para compatibilidade; não aparece na navegação.
             composable("pontos") { PontuacaoScreen() }
             composable("fundo") { FundoEbdScreen() }
+            composable("revista") { RevistaPresenteScreen() }
             composable("contribuicoes") { ContribuicoesScreen() }
             composable("classes") { ClassesScreen() }
             composable("aniversarios") { AniversariantesScreen() }
