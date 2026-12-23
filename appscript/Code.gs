@@ -5,7 +5,7 @@
  * "última alteração vence" (updatedAt). Exclusões viram deleted = 1.
  *
  * Abas: classes, alunos, chamadas, presencas, revistasAlunos,
- *       criterios, pontos, visitantes.
+ *       criterios, pontos, visitantes, contribuicoes, lancamentosFundo, pedidosRevistas.
  *
  * doGet:
  *   - devolve TODAS as tabelas. A URL /exec é secreta.
@@ -124,6 +124,19 @@ var SCHEMA = {
     apoio:   [
       { titulo: 'Classe', lookupCol: 'classeUid', lookupAba: 'classes', lookupChave: 'uid', lookupValor: 'nome' }
     ]
+  },
+  // Nova aba, adicionada ao final para não alterar a posição das colunas existentes.
+  lancamentosFundo: {
+    campos:  ['uid','tipo','categoria','descricao','valorCentavos','dataCompetencia','dataLancamento','forma','origem','observacao','updatedAt','deleted'],
+    titulos: ['ID','Tipo','Categoria','Descrição','Valor (centavos)','Data de competência','Data do lançamento','Forma','Origem','Observação','Atualizado em','Excluído'],
+    datas:   { dataCompetencia: true, dataLancamento: true },
+    apoio:   []
+  },
+  pedidosRevistas: {
+    campos:  ['uid','ano','trimestre','faixaEtaria','quantidade','valorUnitarioCentavos','fornecedor','status','dataPedido','dataRecebimento','observacao','updatedAt','deleted'],
+    titulos: ['ID','Ano','Trimestre','Faixa etária','Quantidade','Valor unitário (centavos)','Fornecedor','Status','Data do pedido','Data do recebimento','Observação','Atualizado em','Excluído'],
+    datas:   { dataPedido: true, dataRecebimento: true },
+    apoio:   []
   }
 };
 

@@ -32,8 +32,11 @@ import androidx.navigation.NavController
 import com.ebd.controle.data.formatarData
 import com.ebd.controle.data.formatarMoeda
 import com.ebd.controle.ui.DashboardViewModel
+import com.ebd.controle.ui.FundoEbdViewModel
 import com.ebd.controle.ui.components.Kicker
 import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.HowToReg
 import androidx.compose.ui.graphics.Color
 import com.ebd.controle.data.FALTAS_PARA_ALERTA
@@ -48,6 +51,8 @@ import java.util.Calendar
 fun DashboardScreen(nav: NavController) {
     val vm: DashboardViewModel = viewModel()
     val s by vm.state.collectAsStateWithLifecycle()
+    val fundoVm: FundoEbdViewModel = viewModel()
+    val fundo by fundoVm.estado.collectAsStateWithLifecycle()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -66,6 +71,8 @@ fun DashboardScreen(nav: NavController) {
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Numero(formatarMoeda(s.ofertasMes), "Ofertas do mês", Modifier.padding(vertical = 12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Numero(formatarMoeda(fundo.saldo / 100.0), "Saldo do Fundo EBD", Modifier.padding(vertical = 12.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
@@ -128,7 +135,9 @@ fun DashboardScreen(nav: NavController) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 listOf(
                     Triple("Relatórios", Icons.Filled.Assessment, "relatorios"),
-                    Triple("Contribuições", Icons.Filled.VolunteerActivism, "contribuicoes"),
+                    Triple("Revista Presente", Icons.Filled.MenuBook, "revista"),
+                    Triple("Fundo EBD", Icons.Filled.AccountBalanceWallet, "fundo"),
+                    Triple("Contribuições antigas", Icons.Filled.VolunteerActivism, "contribuicoes"),
                     Triple("Classes", Icons.Filled.School, "classes"),
                     Triple("Aniversários", Icons.Filled.Cake, "aniversarios"),
                     Triple("Faltantes", Icons.Filled.PersonSearch, "faltantes"),
@@ -159,9 +168,8 @@ private fun DestaqueChamada(ultimaData: Long?, onClick: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             Text(
                 text = buildAnnotatedString {
-                    append("Escola ")
-                    withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = Realce)) { append("Bíblica") }
-                    append("\nDominical")
+                    append("EBD ")
+                    withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = Realce)) { append("Presente") }
                 },
                 style = MaterialTheme.typography.displaySmall,
                 color = texto

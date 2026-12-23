@@ -1,7 +1,6 @@
-# EBD Controle — App Android
+# EBD Presente — App Android
 
-Aplicativo de gestão da **Escola Bíblica Dominical**: classes, membros, chamada, pontuação e
-ranking, relatórios, visitantes, aniversariantes e a ajuda de custo dos professores.
+Aplicativo de gestão da **Escola Bíblica Dominical**: classes, membros, chamada, Programa Revista Presente, Fundo EBD, relatórios, visitantes, aniversariantes e histórico legado de pontuação.
 
 Funciona **offline** (os dados ficam no celular) e, se quiser, **sincroniza entre vários
 celulares** por uma planilha do Google. Feito para três pessoas numa igreja, com cerca de 60
@@ -18,7 +17,9 @@ membros — por isso a prioridade é **nunca perder dado** e **funcionar sem sin
 | **Chamada** | Marca presença por classe e domingo, com rodapé fixo (contador + Salvar), "marcar todos" e visitantes. Nada é gravado até você salvar; o rascunho sobrevive a trocar de aba. |
 | **Faltantes** | Lista quem tem **5 faltas seguidas ou mais**, com botão de WhatsApp para chamar a pessoa (sem telefone cadastrado aparece "+ telefone", para digitar ali mesmo). O Início mostra só um aviso curto. |
 | **Lembrete de domingo** | Aviso às **10h20** se alguma classe ainda não fez a chamada (liga/desliga em Configurações). |
-| **Pontuação e ranking** | Pontos por critério (presença, pontualidade, alimentos...), pódio do trimestre com desempate por menos faltas e **ranking em imagem** para compartilhar, com opção de esconder os nomes. |
+| **Revista Presente** | Apuração trimestral de frequência, entrega gratuita e controle de pedidos/recebimento de revistas por faixa etária. |
+| **Fundo EBD** | Receitas, despesas, saldo, extrato e prestação de contas, separado das ofertas de chamada e das contribuições históricas. |
+| **Pontuação antiga** | Arquivada: dados preservados em banco, backup e nuvem; telas operacionais retiradas da navegação. |
 | **Membros e classes** | Cadastro completo, aluno especial (inclusão), marca de professor, exclusão com confirmação. |
 | **Aniversariantes e visitantes** | Próximos 30 dias e acompanhamento de visitantes. Os botões de WhatsApp já levam uma mensagem pronta em nome da EBD; sem telefone, "+ telefone" cadastra ali mesmo. |
 | **Relatórios** | Relatório da aula (presença e oferta) e do trimestre, com gráficos. |
@@ -61,6 +62,12 @@ Vários celulares compartilham os mesmos dados por uma planilha, via Google Apps
 > A URL `/exec` é um **segredo**: quem a tem lê e grava a planilha inteira (telefones e datas
 > de nascimento incluídos). Não a publique.
 
+
+**Atualização do EBD Presente:** antes de usar o Fundo EBD em vários celulares, atualize o
+`appscript/Code.gs` com a versão deste repositório e publique uma **nova versão** da mesma implantação.
+As abas `lancamentosFundo` e `pedidosRevistas` serão criadas automaticamente. O app identifica um script antigo e não marca
+uma sincronização incompleta como sucesso.
+
 **Como funciona:** o app envia o que tem; o script mescla por `uid` com a regra **"última
 alteração vence"** (`updatedAt`) e devolve o estado completo. A exclusão é lógica (a linha fica
 com `deleted = 1`), é assim que ela chega aos outros celulares. Sincroniza ao abrir o app, a cada
@@ -74,7 +81,7 @@ com `deleted = 1`), é assim que ela chega aos outros celulares. Sincroniza ao a
 - Fuso da planilha em `(GMT-03:00) São Paulo` (**Arquivo → Configurações**), senão as datas
   deslocam um dia.
 - Abas: `classes`, `alunos`, `chamadas`, `presencas`, `revistasAlunos`, `criterios`, `pontos`,
-  `contribuicoes`, `visitantes`.
+  `contribuicoes`, `visitantes`, `lancamentosFundo`, `pedidosRevistas`.
 - Faça uma cópia da planilha antes de qualquer reparo. `appscript/Diagnostico.gs` só lê e conta
   problemas; `appscript/Reparo.gs` conserta planilha no desenho antigo (simule antes).
 
@@ -159,7 +166,7 @@ anterior.
 ├── app/src/main/java/com/ebd/controle/
 │   ├── MainActivity.kt, EBDApp.kt
 │   ├── data/                   # Room, backup, sincronização
-│   │   ├── Entities.kt, Daos.kt, AppDatabase.kt, Repository.kt, Backup.kt
+│   │   ├── Entities.kt, Daos.kt, FundoEbd.kt, AppDatabase.kt, Repository.kt, Backup.kt
 │   │   ├── Faltas.kt, WhatsApp.kt    # regras puras, com testes
 │   │   └── network/SyncEngine.kt
 │   ├── lembrete/               # aviso de domingo às 10h20
@@ -176,7 +183,7 @@ anterior.
 └── CLAUDE.md                   # decisões de projeto e armadilhas
 ```
 
-**Banco (Room):** versão **10**, com migração por versão, sem nunca apagar dados. Instalação
+**Banco (Room):** versão **12**, com migração por versão, sem nunca apagar dados. Instalação
 limpa não roda migração: o que precisa existir num banco novo (como os critérios de pontuação
 padrão) vai no `onCreate`.
 

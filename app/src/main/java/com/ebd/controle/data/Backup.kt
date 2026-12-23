@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Backup local completo — as 8 tabelas, campo a campo, incluindo a identidade de
+ * Backup local completo — todas as tabelas, campo a campo, incluindo a identidade de
  * sincronização (`uid`, `updatedAt`, `deleted`) e os ids originais.
  *
  * Duas decisões que valem explicação:
@@ -23,9 +23,9 @@ import org.json.JSONObject
  * exclusão precisa continuar se propagando depois da restauração.
  */
 
-const val VERSAO_BACKUP = 4
+const val VERSAO_BACKUP = 6
 
-/** As 8 tabelas do app, em ordem segura para gravação (pais antes dos filhos). */
+/** As tabelas do app, em ordem segura para gravação (pais antes dos filhos). */
 data class DadosBackup(
     val classes: List<Classe> = emptyList(),
     val alunos: List<Aluno> = emptyList(),
@@ -35,13 +35,15 @@ data class DadosBackup(
     val revistasAlunos: List<RevistaAluno> = emptyList(),
     val criterios: List<CriterioPontuacao> = emptyList(),
     val pontos: List<PontoLancamento> = emptyList(),
-    val contribuicoes: List<ContribuicaoProfessor> = emptyList()
+    val contribuicoes: List<ContribuicaoProfessor> = emptyList(),
+    val lancamentosFundo: List<LancamentoFundo> = emptyList(),
+    val pedidosRevistas: List<PedidoRevista> = emptyList()
 ) {
     /** Total de registros — mostrado ao usuário depois de restaurar. */
     val total: Int
         get() = classes.size + alunos.size + chamadas.size + presencas.size +
             visitantes.size + revistasAlunos.size + criterios.size + pontos.size +
-            contribuicoes.size
+            contribuicoes.size + lancamentosFundo.size + pedidosRevistas.size
 }
 
 /** Lançada quando o arquivo escolhido não é um backup válido. */
@@ -106,6 +108,23 @@ fun exportarBackup(d: DadosBackup, indentar: Boolean = true): String {
             .put("alunoId", it.alunoId).put("criterioId", it.criterioId).put("data", it.data)
             .put("pontos", it.pontos).put("quantidade", it.quantidade)
     })
+    root.put("lancamentosFundo", arr(d.lancamentosFundo) {
+        obj(it.id, it.uid, it.updatedAt, it.deleted)
+            .put("tipo", it.tipo).put("categoria", it.categoria).put("descricao", it.descricao)
+            .put("valorCentavos", it.valorCentavos).put("dataCompetencia", it.dataCompetencia)
+            .put("dataLancamento", it.dataLancamento).put("forma", it.forma)
+            .put("origem", it.origem).put("observacao", it.observacao)
+    })
+    root.put("pedidosRevistas", arr(d.pedidosRevistas) {
+        obj(it.id, it.uid, it.updatedAt, it.deleted)
+            .put("ano", it.ano).put("trimestre", it.trimestre)
+            .put("faixaEtaria", it.faixaEtaria).put("quantidade", it.quantidade)
+            .put("valorUnitarioCentavos", it.valorUnitarioCentavos)
+            .put("fornecedor", it.fornecedor).put("status", it.status)
+            .put("dataPedido", it.dataPedido)
+            .put("dataRecebimento", it.dataRecebimento ?: JSONObject.NULL)
+            .put("observacao", it.observacao)
+    })
     root.put("contribuicoes", arr(d.contribuicoes) {
         obj(it.id, it.uid, it.updatedAt, it.deleted)
             .put("alunoId", it.alunoId).put("ano", it.ano).put("mes", it.mes)
@@ -154,10 +173,12 @@ fun lerBackup(json: String, exigirClasses: Boolean = true): DadosBackup {
 /** Tabelas que todo backup, de qualquer versão, tem de trazer. */
 private val TABELAS_BASE = listOf("classes", "alunos", "chamadas", "presencas")
 
-/** A partir da versão 4 o arquivo traz as 9 tabelas, mesmo as vazias. */
+/** A partir da versão 4 o arquivo traz as tabelas históricas, mesmo as vazias. */
 private val TABELAS_V4 = TABELAS_BASE + listOf(
     "visitantes", "revistasAlunos", "criterios", "pontos", "contribuicoes"
 )
+private val TABELAS_V5 = TABELAS_V4 + "lancamentosFundo"
+private val TABELAS_V6 = TABELAS_V5 + "pedidosRevistas"
 
 /**
  * Confere se o JSON tem cara de backup ANTES de qualquer destruição — a restauração
@@ -169,7 +190,7 @@ private val TABELAS_V4 = TABELAS_BASE + listOf(
 private fun validarBackup(root: JSONObject, exigirClasses: Boolean) {
     if (!root.has("versao")) {
         throw BackupInvalidoException(
-            "Este arquivo não é um backup do EBD Controle (falta o campo \"versao\")."
+            "Este arquivo não é um backup do EBD Presente (falta o campo \"versao\")."
         )
     }
     val versao = root.optInt("versao", 0)
@@ -180,7 +201,7 @@ private fun validarBackup(root: JSONObject, exigirClasses: Boolean) {
     }
 
     // Tabela que falta não é tabela vazia: restaurar apagaria os dados dela sem repor nada.
-    for (tabela in if (versao >= 4) TABELAS_V4 else TABELAS_BASE) {
+    for (tabela in when { versao >= 6 -> TABELAS_V6; versao >= 5 -> TABELAS_V5; versao >= 4 -> TABELAS_V4; else -> TABELAS_BASE }) {
         val lista = root.opt(tabela)
         if (lista !is JSONArray) {
             throw BackupInvalidoException(
@@ -265,6 +286,27 @@ private fun lerDados(root: JSONObject) = DadosBackup(
             criterioId = it.getLong("criterioId"), data = it.getLong("data"),
             pontos = it.optInt("pontos", 0), quantidade = it.optInt("quantidade", 1).coerceAtLeast(1),
             uid = uid(it), updatedAt = updatedAt(it), deleted = deleted(it))
+    },
+    lancamentosFundo = mapa(root, "lancamentosFundo") {
+        LancamentoFundo(
+            id = id(it), tipo = it.getString("tipo"), categoria = it.getString("categoria"),
+            descricao = it.getString("descricao"), valorCentavos = it.getLong("valorCentavos"),
+            dataCompetencia = it.getLong("dataCompetencia"), dataLancamento = it.getLong("dataLancamento"),
+            forma = it.optString("forma", FUNDO_DINHEIRO), origem = it.optString("origem", ""),
+            observacao = it.optString("observacao", ""),
+            uid = uid(it), updatedAt = updatedAt(it), deleted = deleted(it)
+        )
+    },
+    pedidosRevistas = mapa(root, "pedidosRevistas") {
+        PedidoRevista(
+            id = id(it), ano = it.getInt("ano"), trimestre = it.getInt("trimestre"),
+            faixaEtaria = it.getString("faixaEtaria"), quantidade = it.getInt("quantidade"),
+            valorUnitarioCentavos = it.getLong("valorUnitarioCentavos"),
+            fornecedor = it.optString("fornecedor", ""), status = it.optString("status", PEDIDO_PLANEJADO),
+            dataPedido = it.optLong("dataPedido"), dataRecebimento = it.optLong("dataRecebimento").takeIf { d -> d > 0L },
+            observacao = it.optString("observacao", ""), uid = uid(it),
+            updatedAt = updatedAt(it), deleted = deleted(it)
+        )
     },
     contribuicoes = mapa(root, "contribuicoes") {
         ContribuicaoProfessor(id = id(it), alunoId = it.getLong("alunoId"),
