@@ -131,7 +131,8 @@ private fun CartaoRevista(item: AlunoRevistaUi, onEntrega: () -> Unit, professor
                 OutlinedButton(onClick = onEntrega, modifier = Modifier.fillMaxWidth()) {
                     Text("Registrar entrega gratuita")
                 }
-            } else if (!professor && !item.elegivel && !item.entregue) {
+            }
+            if (!professor && !item.elegivel && !item.entregue) {
                 Text("Ainda não atingiu 80%. Pode ser contemplado conforme a disponibilidade do fundo e a meta de expansão aprovada.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
