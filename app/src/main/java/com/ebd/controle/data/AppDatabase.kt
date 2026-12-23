@@ -10,8 +10,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [Classe::class, Aluno::class, Chamada::class, Presenca::class,
         RevistaAluno::class, CriterioPontuacao::class, PontoLancamento::class,
-        Visitante::class, ContribuicaoProfessor::class],
-    version = 10,
+        Visitante::class, ContribuicaoProfessor::class, LancamentoFundo::class],
+    version = 11,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -24,6 +24,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun pontoLancamentoDao(): PontoLancamentoDao
     abstract fun visitanteDao(): VisitanteDao
     abstract fun contribuicaoDao(): ContribuicaoProfessorDao
+    abstract fun lancamentoFundoDao(): LancamentoFundoDao
 
     companion object {
         /**
@@ -31,7 +32,7 @@ abstract class AppDatabase : RoomDatabase() {
          * companion. Serve para carimbar a origem do arquivo de backup; mantenha os dois
          * em sincronia ao subir o esquema.
          */
-        const val VERSAO_ESQUEMA = 10
+        const val VERSAO_ESQUEMA = 11
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -221,6 +222,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+
+        /** Migração 10 -> 11: adiciona o caixa próprio do Fundo EBD. */
+        private val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `lancamentos_fundo` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`tipo` TEXT NOT NULL, `categoria` TEXT NOT NULL, " +
+                        "`descricao` TEXT NOT NULL, `valorCentavos` INTEGER NOT NULL, " +
+                        "`dataCompetencia` INTEGER NOT NULL, `dataLancamento` INTEGER NOT NULL, " +
+                        "`forma` TEXT NOT NULL DEFAULT 'DINHEIRO', `origem` TEXT NOT NULL DEFAULT '', " +
+                        "`observacao` TEXT NOT NULL DEFAULT '', `uid` TEXT, `updatedAt` INTEGER, `deleted` INTEGER)"
+                )
+            }
+        }
+
         /**
          * Critérios padrão, para o app abrir usável sem depender da nuvem.
          *
@@ -272,7 +289,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "ebd-controle.db"
                 ).addMigrations(
                     MIGRATION_1_2, MIGRATION_4_5, MIGRATION_5_6,
-                    MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10
+                    MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11
                 )
                     // Numa instalação limpa o Room cria o esquema direto na versão atual
                     // e NÃO roda migração nenhuma. Sem este callback, os critérios (que
