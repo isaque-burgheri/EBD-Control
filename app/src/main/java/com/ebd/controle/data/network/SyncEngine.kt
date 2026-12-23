@@ -61,7 +61,7 @@ object SyncEngine {
 
     /**
      * Transforma o corpo da resposta nos dados da planilha, ou lança erro. Só é "sucesso" o que
-     * tem a cara do que o script devolve (as listas de classes, alunos e lançamentos do Fundo EBD): corpo vazio, `{}` ou
+     * tem a cara do que o script devolve (as listas de classes, alunos, lançamentos do Fundo EBD e pedidos de revistas): corpo vazio, `{}` ou
      * JSON de outro serviço não podem virar "Sincronizado", porque o app marcaria a última
      * sincronização e ninguém desconfiaria de que nada chegou à nuvem.
      */
