@@ -50,6 +50,7 @@ data class RevistaPresenteUi(
     val periodo: PeriodoRevista = PeriodoRevista.atual(),
     val alunos: List<AlunoRevistaUi> = emptyList(),
     val professores: List<AlunoRevistaUi> = emptyList(),
+    val pedidos: List<PedidoRevista> = emptyList(),
     val alunosNovos: Int = 0,
     val alunosRetidos: Int = 0,
     val frequenciaMedia: Int = 0
@@ -66,13 +67,17 @@ class RevistaPresenteViewModel(app: Application) : AndroidViewModel(app) {
 
     private data class Snapshot(
         val alunos: List<Aluno>, val classes: List<Classe>, val revistas: List<RevistaAluno>,
-        val chamadas: List<Chamada>, val presencas: List<Presenca>
+        val chamadas: List<Chamada>, val presencas: List<Presenca>,
+        val pedidos: List<PedidoRevista> = emptyList()
     )
 
-    private val snapshot = combine(
+    private val snapshotBase = combine(
         repo.alunos, repo.classes, repo.revistasAlunos, repo.chamadas, repo.presencas
     ) { alunos, classes, revistas, chamadas, presencas ->
         Snapshot(alunos, classes, revistas, chamadas, presencas)
+    }
+    private val snapshot = combine(snapshotBase, repo.pedidosRevistas) { dados, pedidos ->
+        dados.copy(pedidos = pedidos)
     }
 
     val estado: StateFlow<RevistaPresenteUi> = combine(snapshot, periodo) { dados, p ->
@@ -125,6 +130,7 @@ class RevistaPresenteViewModel(app: Application) : AndroidViewModel(app) {
             periodo = p,
             alunos = alunosAtivos.sortedBy { it.aluno.nome },
             professores = itens.filter { it.professor }.sortedBy { it.aluno.nome },
+            pedidos = dados.pedidos.filter { it.ano == p.ano && it.trimestre == p.trimestre },
             alunosNovos = alunosAtivos.count { primeiraPresencaPorAluno[it.aluno.id]?.let { data -> data >= intervalo.first && data < intervalo.last + 1 } == true },
             alunosRetidos = alunosComPresencaAtual.intersect(alunosComPresencaAnterior).size,
             frequenciaMedia = frequenciaMedia
@@ -133,6 +139,35 @@ class RevistaPresenteViewModel(app: Application) : AndroidViewModel(app) {
 
     fun anterior() { periodo.value = periodo.value.anterior() }
     fun proximo() { periodo.value = periodo.value.proximo() }
+
+
+    fun salvarPedido(
+        faixaEtaria: String, quantidade: String, valorUnitario: String,
+        fornecedor: String, observacao: String
+    ): Boolean {
+        val qtd = quantidade.toIntOrNull() ?: return false
+        val texto = valorUnitario.trim().replace("R$", "").replace(" ", "")
+        val normalizado = if (texto.contains(",")) texto.replace(".", "").replace(",", ".") else texto
+        val centavos = normalizado.toBigDecimalOrNull()
+            ?.movePointRight(2)?.setScale(0, java.math.RoundingMode.HALF_UP)
+            ?.let { runCatching { it.longValueExact() }.getOrNull() } ?: return false
+        if (qtd <= 0 || faixaEtaria.isBlank() || centavos < 0L) return false
+        val p = periodo.value
+        viewModelScope.launch {
+            repo.salvarPedidoRevista(
+                PedidoRevista(
+                    ano = p.ano, trimestre = p.trimestre, faixaEtaria = faixaEtaria.trim(),
+                    quantidade = qtd, valorUnitarioCentavos = centavos,
+                    fornecedor = fornecedor.trim(), observacao = observacao.trim()
+                )
+            )
+        }
+        return true
+    }
+
+    fun atualizarPedido(pedido: PedidoRevista, status: String) = viewModelScope.launch {
+        repo.atualizarStatusPedidoRevista(pedido, status)
+    }
 
     fun registrarEntrega(alunoId: Long) = viewModelScope.launch {
         val p = periodo.value
