@@ -14,7 +14,7 @@ Já implementado nesta branch:
 - Proteção para identificar Apps Script antigo e não informar sincronização bem-sucedida sem suporte ao Fundo EBD.
 - Tela de Fundo EBD, filtros por tipo e compartilhamento da prestação de contas.
 - Cálculo trimestral de 80% para Revista Presente, professores sempre elegíveis e tela de controle de entrega.
-- Indicadores de frequência, novos alunos (primeira presença registrada) e permanência (presença em trimestres consecutivos).
+- Indicadores de frequência, novos alunos (primeira presença registrada), permanência (presença em trimestres consecutivos) e cobertura da gratuidade entre alunos.
 - Prestação de contas compartilhável com totais e resumo por categoria, com filtros mensais e trimestrais.
 - Controle persistente de pedidos de revistas por trimestre/faixa etária, com status planejado, pedido e recebido (Room 12, backup v6 e sincronização).
 - Pontuação fora da navegação, com tabelas antigas mantidas.
