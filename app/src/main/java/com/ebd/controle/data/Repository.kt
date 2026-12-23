@@ -403,7 +403,7 @@ class Repository(private val db: AppDatabase) {
     suspend fun visitantesPendentes() = visitanteDao.contarPendentes()
 
     /**
-     * Fotografa as 10 tabelas para o backup. Usa `todosIncl()` de propósito: linhas com
+     * Fotografa todas as tabelas para o backup. Usa `todosIncl()` de propósito: linhas com
      * exclusão lógica precisam entrar no arquivo para que a exclusão continue se
      * propagando depois de uma restauração.
      */
@@ -458,7 +458,7 @@ class Repository(private val db: AppDatabase) {
 
     /** Monta o JSON com TODOS os registros locais (inclusive excluídos), usando uids. */
     suspend fun montarPayloadSync(): JSONObject {
-        // As nove leituras numa transação só: um retrato único do banco. Sem isso, uma gravação
+        // As leituras numa transação só: um retrato único do banco. Sem isso, uma gravação
         // entre duas leituras levaria, por exemplo, presenças de uma chamada que não foi enviada.
         val r = db.withTransaction {
             RetratoDoBanco(
