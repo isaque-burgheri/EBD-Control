@@ -189,6 +189,10 @@ private fun NovoLancamentoDialog(
                     FilterChip(selected = forma == FUNDO_DINHEIRO, onClick = { forma = FUNDO_DINHEIRO }, label = { Text("Dinheiro") })
                     FilterChip(selected = forma == FUNDO_PIX, onClick = { forma = FUNDO_PIX }, label = { Text("Pix") })
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = forma == FUNDO_TRANSFERENCIA, onClick = { forma = FUNDO_TRANSFERENCIA }, label = { Text("Transferência") })
+                    FilterChip(selected = forma == FUNDO_OUTRO, onClick = { forma = FUNDO_OUTRO }, label = { Text("Outro") })
+                }
                 OutlinedTextField(origem, { origem = it }, label = { Text("Origem / destinatário") }, singleLine = true)
                 OutlinedTextField(observacao, { observacao = it }, label = { Text("Observação") }, minLines = 2)
                 if (erro) Text("Confira o valor, a categoria e a descrição.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
