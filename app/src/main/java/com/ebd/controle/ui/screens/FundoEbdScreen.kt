@@ -27,6 +27,9 @@ import com.ebd.controle.data.*
 import com.ebd.controle.ui.FundoEbdViewModel
 import java.text.NumberFormat
 import java.util.Locale
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
 
 private fun dinheiro(centavos: Long): String =
     NumberFormat.getCurrencyInstance(Locale("pt", "BR")).format(centavos / 100.0)
@@ -38,8 +41,26 @@ fun FundoEbdScreen() {
     var dialogo by remember { mutableStateOf(false) }
     var estornar by remember { mutableStateOf<LancamentoFundo?>(null) }
     var filtro by remember { mutableStateOf("TODOS") }
+    var periodoFiltro by remember { mutableStateOf("TODOS") }
     val contexto = LocalContext.current
-    val visiveis = estado.lancamentos.filter { filtro == "TODOS" || it.tipo == filtro }
+    val zona = remember { ZoneId.systemDefault() }
+    val hoje = remember { LocalDate.now() }
+    val inicioMes = remember { YearMonth.from(hoje).atDay(1).atStartOfDay(zona).toInstant().toEpochMilli() }
+    val inicioTrimestre = remember {
+        YearMonth.of(hoje.year, ((hoje.monthValue - 1) / 3) * 3 + 1)
+            .atDay(1).atStartOfDay(zona).toInstant().toEpochMilli()
+    }
+    val visiveis = estado.lancamentos.filter { l ->
+        val tipoOk = filtro == "TODOS" || l.tipo == filtro
+        val periodoOk = when (periodoFiltro) {
+            "MES" -> l.dataCompetencia >= inicioMes
+            "TRIMESTRE" -> l.dataCompetencia >= inicioTrimestre
+            else -> true
+        }
+        tipoOk && periodoOk
+    }
+    val receitasVisiveis = visiveis.filter { it.tipo == FUNDO_RECEITA }.sumOf { it.valorCentavos }
+    val despesasVisiveis = visiveis.filter { it.tipo == FUNDO_DESPESA }.sumOf { it.valorCentavos }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -77,11 +98,12 @@ fun FundoEbdScreen() {
                 IconButton(onClick = {
                     val relatorio = buildString {
                         appendLine("PRESTAÇÃO DE CONTAS — FUNDO EBD")
-                        appendLine("Receitas: ${dinheiro(estado.receitas)}")
-                        appendLine("Despesas: ${dinheiro(estado.despesas)}")
-                        appendLine("Saldo: ${dinheiro(estado.saldo)}")
+                        appendLine("Período: ${when (periodoFiltro) { "MES" -> "Este mês"; "TRIMESTRE" -> "Este trimestre"; else -> "Todo o histórico" }}")
+                        appendLine("Receitas: ${dinheiro(receitasVisiveis)}")
+                        appendLine("Despesas: ${dinheiro(despesasVisiveis)}")
+                        appendLine("Resultado do período: ${dinheiro(receitasVisiveis - despesasVisiveis)}")
                         appendLine()
-                        estado.lancamentos.forEach {
+                        visiveis.forEach {
                             appendLine("${if (it.tipo == FUNDO_RECEITA) "RECEITA" else "DESPESA"} | ${formatarData(it.dataCompetencia)} | ${it.categoria} | ${it.descricao} | ${dinheiro(it.valorCentavos)}")
                         }
                     }
@@ -97,6 +119,11 @@ fun FundoEbdScreen() {
                 FilterChip(selected = filtro == "TODOS", onClick = { filtro = "TODOS" }, label = { Text("Todos") })
                 FilterChip(selected = filtro == FUNDO_RECEITA, onClick = { filtro = FUNDO_RECEITA }, label = { Text("Receitas") })
                 FilterChip(selected = filtro == FUNDO_DESPESA, onClick = { filtro = FUNDO_DESPESA }, label = { Text("Despesas") })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = periodoFiltro == "TODOS", onClick = { periodoFiltro = "TODOS" }, label = { Text("Todo o histórico") })
+                FilterChip(selected = periodoFiltro == "MES", onClick = { periodoFiltro = "MES" }, label = { Text("Este mês") })
+                FilterChip(selected = periodoFiltro == "TRIMESTRE", onClick = { periodoFiltro = "TRIMESTRE" }, label = { Text("Este trimestre") })
             }
         }
         if (estado.lancamentos.isEmpty()) {
