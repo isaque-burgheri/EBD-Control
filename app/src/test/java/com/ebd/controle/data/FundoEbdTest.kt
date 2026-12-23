@@ -100,6 +100,7 @@ class FundoEbdTest : BaseBancoTest() {
     @Test
     fun pedidoRevistaAvancaDePlanejadoParaPedidoERecebidoEVaiParaBackup() = runBlocking {
         val origem = Celular()
+        origem.repo.salvarClasse(Classe(nome = "Adultos"))
         origem.repo.salvarPedidoRevista(
             PedidoRevista(
                 ano = 2027, trimestre = 1, faixaEtaria = "Adultos",
