@@ -130,6 +130,7 @@ class FundoEbdTest : BaseBancoTest() {
     @Test
     fun backupVersaoCincoContinuaRestauravelSemPedidosDeRevistas() = runBlocking {
         val origem = Celular()
+        origem.repo.salvarClasse(Classe(nome = "Adultos"))
         origem.repo.salvarLancamentoFundo(
             LancamentoFundo(
                 tipo = FUNDO_RECEITA, categoria = "Oferta", descricao = "Oferta EBD",
