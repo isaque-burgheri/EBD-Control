@@ -131,6 +131,12 @@ var SCHEMA = {
     titulos: ['ID','Tipo','Categoria','Descrição','Valor (centavos)','Data de competência','Data do lançamento','Forma','Origem','Observação','Atualizado em','Excluído'],
     datas:   { dataCompetencia: true, dataLancamento: true },
     apoio:   []
+  },
+  pedidosRevistas: {
+    campos:  ['uid','ano','trimestre','faixaEtaria','quantidade','valorUnitarioCentavos','fornecedor','status','dataPedido','dataRecebimento','observacao','updatedAt','deleted'],
+    titulos: ['ID','Ano','Trimestre','Faixa etária','Quantidade','Valor unitário (centavos)','Fornecedor','Status','Data do pedido','Data do recebimento','Observação','Atualizado em','Excluído'],
+    datas:   { dataPedido: true, dataRecebimento: true },
+    apoio:   []
   }
 };
 
