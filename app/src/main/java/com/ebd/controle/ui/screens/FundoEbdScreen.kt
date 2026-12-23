@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,6 +20,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
+import com.ebd.controle.data.formatarData
 import com.ebd.controle.data.*
 import com.ebd.controle.ui.FundoEbdViewModel
 import java.text.NumberFormat
@@ -33,6 +37,9 @@ fun FundoEbdScreen() {
     val estado by vm.estado.collectAsStateWithLifecycle()
     var dialogo by remember { mutableStateOf(false) }
     var estornar by remember { mutableStateOf<LancamentoFundo?>(null) }
+    var filtro by remember { mutableStateOf("TODOS") }
+    val contexto = LocalContext.current
+    val visiveis = estado.lancamentos.filter { filtro == "TODOS" || it.tipo == filtro }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -65,7 +72,32 @@ fun FundoEbdScreen() {
                 Spacer(Modifier.width(8.dp))
                 Text("Novo lançamento")
             }
-            Text("Extrato", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Extrato", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                IconButton(onClick = {
+                    val relatorio = buildString {
+                        appendLine("PRESTAÇÃO DE CONTAS — FUNDO EBD")
+                        appendLine("Receitas: ${dinheiro(estado.receitas)}")
+                        appendLine("Despesas: ${dinheiro(estado.despesas)}")
+                        appendLine("Saldo: ${dinheiro(estado.saldo)}")
+                        appendLine()
+                        estado.lancamentos.forEach {
+                            appendLine("${if (it.tipo == FUNDO_RECEITA) "RECEITA" else "DESPESA"} | ${formatarData(it.dataCompetencia)} | ${it.categoria} | ${it.descricao} | ${dinheiro(it.valorCentavos)}")
+                        }
+                    }
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "Prestação de contas — Fundo EBD")
+                        putExtra(Intent.EXTRA_TEXT, relatorio)
+                    }
+                    contexto.startActivity(Intent.createChooser(intent, "Compartilhar prestação de contas"))
+                }) { Icon(Icons.Default.Share, "Compartilhar prestação de contas") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = filtro == "TODOS", onClick = { filtro = "TODOS" }, label = { Text("Todos") })
+                FilterChip(selected = filtro == FUNDO_RECEITA, onClick = { filtro = FUNDO_RECEITA }, label = { Text("Receitas") })
+                FilterChip(selected = filtro == FUNDO_DESPESA, onClick = { filtro = FUNDO_DESPESA }, label = { Text("Despesas") })
+            }
         }
         if (estado.lancamentos.isEmpty()) {
             item {
@@ -74,7 +106,7 @@ fun FundoEbdScreen() {
                     style = MaterialTheme.typography.bodyMedium)
             }
         } else {
-            items(estado.lancamentos, key = { it.uid ?: it.id.toString() }) { l ->
+            items(visiveis, key = { it.uid ?: it.id.toString() }) { l ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(
