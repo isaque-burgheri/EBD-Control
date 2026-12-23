@@ -30,7 +30,7 @@ class RespostaDaPlanilhaTest : BaseBancoTest() {   // Robolectric: org.json real
 
     @Test
     fun respostaDoPostEhAceita() {
-        val d = SyncEngine.interpretar("""{"ok":true,"dados":{"classes":[],"alunos":[],"lancamentosFundo":[]}}""")
+        val d = SyncEngine.interpretar("""{"ok":true,"dados":{"classes":[],"alunos":[],"lancamentosFundo":[],"pedidosRevistas":[]}}""")
         assertTrue(d.has("alunos"))
     }
 
