@@ -49,7 +49,10 @@ data class AlunoRevistaUi(
 data class RevistaPresenteUi(
     val periodo: PeriodoRevista = PeriodoRevista.atual(),
     val alunos: List<AlunoRevistaUi> = emptyList(),
-    val professores: List<AlunoRevistaUi> = emptyList()
+    val professores: List<AlunoRevistaUi> = emptyList(),
+    val alunosNovos: Int = 0,
+    val alunosRetidos: Int = 0,
+    val frequenciaMedia: Int = 0
 ) {
     val elegiveis: Int get() = alunos.count { it.elegivel }
     val entregues: Int get() = alunos.count { it.entregue }
@@ -79,7 +82,21 @@ class RevistaPresenteViewModel(app: Application) : AndroidViewModel(app) {
         val chamadas = dados.chamadas
         val presencas = dados.presencas
         val intervalo = p.intervalo()
+        val intervaloAnterior = p.anterior().intervalo()
         val aulas = chamadas.filter { it.data >= intervalo.first && it.data < intervalo.last + 1 }
+        val datasChamada = chamadas.associate { it.id to it.data }
+        val presencasAtuais = presencas.filter { it.chamadaId in aulas.map { aula -> aula.id }.toSet() }
+        val alunosComPresencaAtual = presencasAtuais.filter { it.presente }.map { it.alunoId }.toSet()
+        val idsAulasAnteriores = chamadas.filter {
+            it.data >= intervaloAnterior.first && it.data < intervaloAnterior.last + 1
+        }.map { it.id }.toSet()
+        val alunosComPresencaAnterior = presencas.filter {
+            it.presente && it.chamadaId in idsAulasAnteriores
+        }.map { it.alunoId }.toSet()
+        val primeiraPresencaPorAluno = presencas.filter { it.presente }
+            .mapNotNull { pres -> datasChamada[pres.chamadaId]?.let { pres.alunoId to it } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, datas) -> datas.minOrNull() ?: Long.MAX_VALUE }
         val classeNome = classes.associate { it.id to it.nome }
         val revistaPorAluno = revistas.filter { it.ano == p.ano && it.trimestre == p.trimestre }
             .associateBy { it.alunoId }
@@ -97,10 +114,16 @@ class RevistaPresenteViewModel(app: Application) : AndroidViewModel(app) {
                 professor = aluno.professor
             )
         }
+        val alunosAtivos = itens.filterNot { it.professor }
+        val frequenciaMedia = if (presencasAtuais.isEmpty()) 0
+            else (presencasAtuais.count { it.presente } * 100 / presencasAtuais.size)
         RevistaPresenteUi(
             periodo = p,
-            alunos = itens.filterNot { it.professor }.sortedBy { it.aluno.nome },
-            professores = itens.filter { it.professor }.sortedBy { it.aluno.nome }
+            alunos = alunosAtivos.sortedBy { it.aluno.nome },
+            professores = itens.filter { it.professor }.sortedBy { it.aluno.nome },
+            alunosNovos = alunosAtivos.count { primeiraPresencaPorAluno[it.aluno.id]?.let { data -> data >= intervalo.first && data < intervalo.last + 1 } == true },
+            alunosRetidos = alunosComPresencaAtual.intersect(alunosComPresencaAnterior).count { id -> alunosAtivos.any { it.aluno.id == id } },
+            frequenciaMedia = frequenciaMedia
         )
     }.stateInDefault(viewModelScope, RevistaPresenteUi())
 
