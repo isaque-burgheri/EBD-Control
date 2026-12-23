@@ -9,7 +9,7 @@ class SyncEngineContratoTest : BaseBancoTest() {
     @Test
     fun exigeAbaDoFundoAntesDeConfirmarSincronizacao() {
         val dados = SyncEngine.interpretar(
-            """{"classes":[],"alunos":[],"lancamentosFundo":[]}"""
+            """{"classes":[],"alunos":[],"lancamentosFundo":[],"pedidosRevistas":[]}"""
         )
         assertEquals(0, dados.getJSONArray("lancamentosFundo").length())
     }
@@ -20,8 +20,19 @@ class SyncEngineContratoTest : BaseBancoTest() {
             SyncEngine.interpretar("""{"classes":[],"alunos":[]}""")
         }
         assertEquals(
-            "Apps Script desatualizado. Atualize o Code.gs para habilitar a sincronização do Fundo EBD.",
+            "Apps Script desatualizado. Atualize o Code.gs para habilitar o Fundo EBD e os pedidos de revistas.",
             erro.message
         )
     }
+    @Test
+    fun scriptSemPedidosDeRevistasTambemEhAntigo() {
+        val erro = assertThrows(IllegalStateException::class.java) {
+            SyncEngine.interpretar("""{"classes":[],"alunos":[],"lancamentosFundo":[]}""")
+        }
+        assertEquals(
+            "Apps Script desatualizado. Atualize o Code.gs para habilitar o Fundo EBD e os pedidos de revistas.",
+            erro.message
+        )
+    }
+
 }
