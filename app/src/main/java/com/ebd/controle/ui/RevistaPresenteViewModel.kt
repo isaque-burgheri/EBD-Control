@@ -61,9 +61,23 @@ class RevistaPresenteViewModel(app: Application) : AndroidViewModel(app) {
     private val periodo = kotlinx.coroutines.flow.MutableStateFlow(PeriodoRevista.atual())
     val periodoAtual: StateFlow<PeriodoRevista> = periodo
 
-    val estado: StateFlow<RevistaPresenteUi> = combine(
-        repo.alunos, repo.classes, repo.revistasAlunos, repo.chamadas, repo.presencas, periodo
-    ) { alunos, classes, revistas, chamadas, presencas, p ->
+    private data class Snapshot(
+        val alunos: List<Aluno>, val classes: List<Classe>, val revistas: List<RevistaAluno>,
+        val chamadas: List<Chamada>, val presencas: List<Presenca>
+    )
+
+    private val snapshot = combine(
+        repo.alunos, repo.classes, repo.revistasAlunos, repo.chamadas, repo.presencas
+    ) { alunos, classes, revistas, chamadas, presencas ->
+        Snapshot(alunos, classes, revistas, chamadas, presencas)
+    }
+
+    val estado: StateFlow<RevistaPresenteUi> = combine(snapshot, periodo) { dados, p ->
+        val alunos = dados.alunos
+        val classes = dados.classes
+        val revistas = dados.revistas
+        val chamadas = dados.chamadas
+        val presencas = dados.presencas
         val intervalo = p.intervalo()
         val aulas = chamadas.filter { it.data >= intervalo.first && it.data < intervalo.last + 1 }
         val classeNome = classes.associate { it.id to it.nome }
