@@ -62,6 +62,12 @@ Vários celulares compartilham os mesmos dados por uma planilha, via Google Apps
 > A URL `/exec` é um **segredo**: quem a tem lê e grava a planilha inteira (telefones e datas
 > de nascimento incluídos). Não a publique.
 
+
+**Atualização do EBD Presente:** antes de usar o Fundo EBD em vários celulares, atualize o
+`appscript/Code.gs` com a versão deste repositório e publique uma **nova versão** da mesma implantação.
+A aba `lancamentosFundo` será criada automaticamente. O app identifica um script antigo e não marca
+uma sincronização incompleta como sucesso.
+
 **Como funciona:** o app envia o que tem; o script mescla por `uid` com a regra **"última
 alteração vence"** (`updatedAt`) e devolve o estado completo. A exclusão é lógica (a linha fica
 com `deleted = 1`), é assim que ela chega aos outros celulares. Sincroniza ao abrir o app, a cada
@@ -75,7 +81,7 @@ com `deleted = 1`), é assim que ela chega aos outros celulares. Sincroniza ao a
 - Fuso da planilha em `(GMT-03:00) São Paulo` (**Arquivo → Configurações**), senão as datas
   deslocam um dia.
 - Abas: `classes`, `alunos`, `chamadas`, `presencas`, `revistasAlunos`, `criterios`, `pontos`,
-  `contribuicoes`, `visitantes`.
+  `contribuicoes`, `visitantes`, `lancamentosFundo`.
 - Faça uma cópia da planilha antes de qualquer reparo. `appscript/Diagnostico.gs` só lê e conta
   problemas; `appscript/Reparo.gs` conserta planilha no desenho antigo (simule antes).
 
