@@ -3,7 +3,7 @@ name: Testes
 on:
   pull_request:
   push:
-    branches: [master]
+    branches: [master, feature/ebd-presente]
   workflow_dispatch:
 
 permissions:
