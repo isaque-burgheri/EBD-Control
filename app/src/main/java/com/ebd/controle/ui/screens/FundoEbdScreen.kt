@@ -25,6 +25,7 @@ import android.content.Intent
 import com.ebd.controle.data.formatarData
 import com.ebd.controle.data.*
 import com.ebd.controle.ui.FundoEbdViewModel
+import com.ebd.controle.ui.components.DateField
 import java.text.NumberFormat
 import java.util.Locale
 import java.time.LocalDate
@@ -173,8 +174,8 @@ fun FundoEbdScreen() {
     if (dialogo) {
         NovoLancamentoDialog(
             onFechar = { dialogo = false },
-            onSalvar = { tipo, categoria, descricao, valor, forma, origem, obs ->
-                if (vm.salvar(tipo, categoria, descricao, valor, forma, origem, obs)) dialogo = false
+            onSalvar = { tipo, categoria, descricao, valor, forma, origem, obs, data ->
+                if (vm.salvar(tipo, categoria, descricao, valor, forma, origem, obs, data)) dialogo = false
             }
         )
     }
@@ -194,7 +195,7 @@ fun FundoEbdScreen() {
 @Composable
 private fun NovoLancamentoDialog(
     onFechar: () -> Unit,
-    onSalvar: (String, String, String, String, String, String, String) -> Boolean
+    onSalvar: (String, String, String, String, String, String, String, Long) -> Boolean
 ) {
     var tipo by remember { mutableStateOf(FUNDO_RECEITA) }
     var categoria by remember { mutableStateOf("") }
@@ -203,6 +204,7 @@ private fun NovoLancamentoDialog(
     var forma by remember { mutableStateOf(FUNDO_DINHEIRO) }
     var origem by remember { mutableStateOf("") }
     var observacao by remember { mutableStateOf("") }
+    var dataCompetencia by remember { mutableStateOf(hojeMillis()) }
     var erro by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -218,6 +220,7 @@ private fun NovoLancamentoDialog(
                 OutlinedTextField(descricao, { descricao = it }, label = { Text("Descrição") }, singleLine = true)
                 OutlinedTextField(valor, { valor = it }, label = { Text("Valor (ex.: 25,00)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                DateField("Data de competência", dataCompetencia, onPick = { dataCompetencia = it })
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(selected = forma == FUNDO_DINHEIRO, onClick = { forma = FUNDO_DINHEIRO }, label = { Text("Dinheiro") })
                     FilterChip(selected = forma == FUNDO_PIX, onClick = { forma = FUNDO_PIX }, label = { Text("Pix") })
@@ -234,7 +237,7 @@ private fun NovoLancamentoDialog(
         confirmButton = {
             TextButton(
                 enabled = categoria.isNotBlank() && descricao.isNotBlank() && valor.isNotBlank(),
-                onClick = { onSalvar(tipo, categoria, descricao, valor, forma, origem, observacao).also { erro = !it } }
+                onClick = { onSalvar(tipo, categoria, descricao, valor, forma, origem, observacao, dataCompetencia).also { erro = !it } }
             ) { Text("Salvar") }
         },
         dismissButton = { TextButton(onClick = onFechar) { Text("Cancelar") } }
