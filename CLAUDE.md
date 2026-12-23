@@ -172,7 +172,7 @@ Código, comentários e commits em **português**. Nomes de identificadores tamb
 - ViewModels: um arquivo por tela em `ui/`; `Comum.kt` guarda `repo()` e `stateInDefault`.
 
 
-## Fundo EBD (Room 11)
+## Fundo EBD e Revista Presente (Room 12)
 A tabela `lancamentos_fundo` é um caixa independente. Valores são armazenados em centavos
 (`valorCentavos`, INTEGER), nunca em ponto flutuante. Receita e despesa são movimentos
 separados; correção é estorno lógico (`deleted = 1`) e novo lançamento, sem apagar trilha.
@@ -189,3 +189,11 @@ Ao alterar o Fundo, atualizar em conjunto:
 - `Backup.kt` (versão 5);
 - `appscript/Code.gs` e `SyncManager.TABELAS`;
 - testes de saldo, estorno, backup, sync e `TabelasObservadasTest`.
+
+
+## Pedidos e recebimento de revistas (Room 12)
+A tabela `pedidos_revistas` registra planejamento, pedido e recebimento por ano/trimestre
+e faixa etária. O fluxo usa `PLANEJADO`, `PEDIDO` e `RECEBIDO`; recebimento registra
+`dataRecebimento`. Valores unitários ficam em centavos. A entidade precisa estar em backup
+(versão 6), merge por UID, Apps Script (`pedidosRevistas`) e `SyncManager.TABELAS`.
+A aba é acrescentada ao fim do esquema para não deslocar colunas antigas.
