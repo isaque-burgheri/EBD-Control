@@ -1,0 +1,79 @@
+package com.ebd.controle.data
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Test
+
+class FundoEbdTest : BaseBancoTest() {
+
+    @Test
+    fun receitaDespesaEEstornoAtualizamSaldoSemApagarHistorico() = runBlocking {
+        val celular = Celular()
+        val repo = celular.repo
+
+        repo.salvarLancamentoFundo(
+            LancamentoFundo(
+                tipo = FUNDO_RECEITA, categoria = "Mantenedores",
+                descricao = "Contribuição mensal", valorCentavos = 30000,
+                dataCompetencia = 1000, dataLancamento = 1000,
+                forma = FUNDO_PIX, origem = "Mantenedor"
+            )
+        )
+        val despesa = LancamentoFundo(
+            tipo = FUNDO_DESPESA, categoria = "Revistas",
+            descricao = "Revistas do trimestre", valorCentavos = 12500,
+            dataCompetencia = 2000, dataLancamento = 2000
+        )
+        val id = repo.salvarLancamentoFundo(despesa)
+        val salvo = celular.db.lancamentoFundoDao().todosIncl().first { it.id == id }
+
+        assertEquals(30000L to 12500L, repo.resumoFundo())
+        repo.estornarLancamentoFundo(salvo)
+        assertEquals(30000L to 0L, repo.resumoFundo())
+        assertNotNull(celular.db.lancamentoFundoDao().porUid(salvo.uid!!))
+        assertEquals(true, celular.db.lancamentoFundoDao().porUid(salvo.uid!!)!!.deleted)
+    }
+
+    @Test
+    fun backupRestauraLancamentosFinanceirosEIdentidadeDeSync() = runBlocking {
+        val origem = Celular()
+        origem.repo.salvarClasse(Classe(nome = "Adultos"))
+        origem.repo.salvarLancamentoFundo(
+            LancamentoFundo(
+                tipo = FUNDO_RECEITA, categoria = "Doação",
+                descricao = "Doação destinada à EBD", valorCentavos = 8750,
+                dataCompetencia = 3000, dataLancamento = 4000,
+                forma = FUNDO_TRANSFERENCIA, origem = "Família", observacao = "Trimestre"
+            )
+        )
+        val json = exportarBackup(origem.repo)
+        val dados = lerBackup(json)
+        assertEquals(2, dados.total)
+
+        val destino = Celular()
+        destino.repo.restaurarDeBackup(dados)
+        val restaurado = destino.db.lancamentoFundoDao().todosIncl().single()
+        val original = origem.db.lancamentoFundoDao().todosIncl().single()
+        assertEquals(original.uid, restaurado.uid)
+        assertEquals(original.updatedAt, restaurado.updatedAt)
+        assertEquals(8750L, restaurado.valorCentavos)
+        assertEquals(8750L to 0L, destino.repo.resumoFundo())
+    }
+
+    @Test
+    fun payloadDeSyncIncluiLancamentosDoFundo() = runBlocking {
+        val celular = Celular()
+        celular.repo.salvarLancamentoFundo(
+            LancamentoFundo(
+                tipo = FUNDO_RECEITA, categoria = "Oferta",
+                descricao = "Oferta especial", valorCentavos = 5000,
+                dataCompetencia = 5000, dataLancamento = 5000
+            )
+        )
+        val payload = celular.repo.montarPayloadSync()
+        val lista = payload.getJSONArray("lancamentosFundo")
+        assertEquals(1, lista.length())
+        assertEquals(5000L, lista.getJSONObject(0).getLong("valorCentavos"))
+    }
+}
