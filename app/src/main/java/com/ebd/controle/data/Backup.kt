@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Backup local completo — as 8 tabelas, campo a campo, incluindo a identidade de
+ * Backup local completo — todas as tabelas, campo a campo, incluindo a identidade de
  * sincronização (`uid`, `updatedAt`, `deleted`) e os ids originais.
  *
  * Duas decisões que valem explicação:
@@ -25,7 +25,7 @@ import org.json.JSONObject
 
 const val VERSAO_BACKUP = 5
 
-/** As 8 tabelas do app, em ordem segura para gravação (pais antes dos filhos). */
+/** As tabelas do app, em ordem segura para gravação (pais antes dos filhos). */
 data class DadosBackup(
     val classes: List<Classe> = emptyList(),
     val alunos: List<Aluno> = emptyList(),
