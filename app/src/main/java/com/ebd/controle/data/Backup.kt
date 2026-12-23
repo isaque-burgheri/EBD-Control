@@ -23,7 +23,7 @@ import org.json.JSONObject
  * exclusão precisa continuar se propagando depois da restauração.
  */
 
-const val VERSAO_BACKUP = 5
+const val VERSAO_BACKUP = 6
 
 /** As tabelas do app, em ordem segura para gravação (pais antes dos filhos). */
 data class DadosBackup(
@@ -36,13 +36,14 @@ data class DadosBackup(
     val criterios: List<CriterioPontuacao> = emptyList(),
     val pontos: List<PontoLancamento> = emptyList(),
     val contribuicoes: List<ContribuicaoProfessor> = emptyList(),
-    val lancamentosFundo: List<LancamentoFundo> = emptyList()
+    val lancamentosFundo: List<LancamentoFundo> = emptyList(),
+    val pedidosRevistas: List<PedidoRevista> = emptyList()
 ) {
     /** Total de registros — mostrado ao usuário depois de restaurar. */
     val total: Int
         get() = classes.size + alunos.size + chamadas.size + presencas.size +
             visitantes.size + revistasAlunos.size + criterios.size + pontos.size +
-            contribuicoes.size + lancamentosFundo.size
+            contribuicoes.size + lancamentosFundo.size + pedidosRevistas.size
 }
 
 /** Lançada quando o arquivo escolhido não é um backup válido. */
@@ -114,6 +115,16 @@ fun exportarBackup(d: DadosBackup, indentar: Boolean = true): String {
             .put("dataLancamento", it.dataLancamento).put("forma", it.forma)
             .put("origem", it.origem).put("observacao", it.observacao)
     })
+    root.put("pedidosRevistas", arr(d.pedidosRevistas) {
+        obj(it.id, it.uid, it.updatedAt, it.deleted)
+            .put("ano", it.ano).put("trimestre", it.trimestre)
+            .put("faixaEtaria", it.faixaEtaria).put("quantidade", it.quantidade)
+            .put("valorUnitarioCentavos", it.valorUnitarioCentavos)
+            .put("fornecedor", it.fornecedor).put("status", it.status)
+            .put("dataPedido", it.dataPedido)
+            .put("dataRecebimento", it.dataRecebimento ?: JSONObject.NULL)
+            .put("observacao", it.observacao)
+    })
     root.put("contribuicoes", arr(d.contribuicoes) {
         obj(it.id, it.uid, it.updatedAt, it.deleted)
             .put("alunoId", it.alunoId).put("ano", it.ano).put("mes", it.mes)
@@ -167,6 +178,7 @@ private val TABELAS_V4 = TABELAS_BASE + listOf(
     "visitantes", "revistasAlunos", "criterios", "pontos", "contribuicoes"
 )
 private val TABELAS_V5 = TABELAS_V4 + "lancamentosFundo"
+private val TABELAS_V6 = TABELAS_V5 + "pedidosRevistas"
 
 /**
  * Confere se o JSON tem cara de backup ANTES de qualquer destruição — a restauração
@@ -189,7 +201,7 @@ private fun validarBackup(root: JSONObject, exigirClasses: Boolean) {
     }
 
     // Tabela que falta não é tabela vazia: restaurar apagaria os dados dela sem repor nada.
-    for (tabela in when { versao >= 5 -> TABELAS_V5; versao >= 4 -> TABELAS_V4; else -> TABELAS_BASE }) {
+    for (tabela in when { versao >= 6 -> TABELAS_V6; versao >= 5 -> TABELAS_V5; versao >= 4 -> TABELAS_V4; else -> TABELAS_BASE }) {
         val lista = root.opt(tabela)
         if (lista !is JSONArray) {
             throw BackupInvalidoException(
@@ -283,6 +295,17 @@ private fun lerDados(root: JSONObject) = DadosBackup(
             forma = it.optString("forma", FUNDO_DINHEIRO), origem = it.optString("origem", ""),
             observacao = it.optString("observacao", ""),
             uid = uid(it), updatedAt = updatedAt(it), deleted = deleted(it)
+        )
+    },
+    pedidosRevistas = mapa(root, "pedidosRevistas") {
+        PedidoRevista(
+            id = id(it), ano = it.getInt("ano"), trimestre = it.getInt("trimestre"),
+            faixaEtaria = it.getString("faixaEtaria"), quantidade = it.getInt("quantidade"),
+            valorUnitarioCentavos = it.getLong("valorUnitarioCentavos"),
+            fornecedor = it.optString("fornecedor", ""), status = it.optString("status", PEDIDO_PLANEJADO),
+            dataPedido = it.optLong("dataPedido"), dataRecebimento = it.optLong("dataRecebimento").takeIf { d -> d > 0L },
+            observacao = it.optString("observacao", ""), uid = uid(it),
+            updatedAt = updatedAt(it), deleted = deleted(it)
         )
     },
     contribuicoes = mapa(root, "contribuicoes") {
