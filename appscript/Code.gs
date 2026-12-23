@@ -5,7 +5,7 @@
  * "última alteração vence" (updatedAt). Exclusões viram deleted = 1.
  *
  * Abas: classes, alunos, chamadas, presencas, revistasAlunos,
- *       criterios, pontos, visitantes, contribuicoes, lancamentosFundo.
+ *       criterios, pontos, visitantes, contribuicoes, lancamentosFundo, pedidosRevistas.
  *
  * doGet:
  *   - devolve TODAS as tabelas. A URL /exec é secreta.
