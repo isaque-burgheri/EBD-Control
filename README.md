@@ -17,7 +17,7 @@ membros — por isso a prioridade é **nunca perder dado** e **funcionar sem sin
 | **Chamada** | Marca presença por classe e domingo, com rodapé fixo (contador + Salvar), "marcar todos" e visitantes. Nada é gravado até você salvar; o rascunho sobrevive a trocar de aba. |
 | **Faltantes** | Lista quem tem **5 faltas seguidas ou mais**, com botão de WhatsApp para chamar a pessoa (sem telefone cadastrado aparece "+ telefone", para digitar ali mesmo). O Início mostra só um aviso curto. |
 | **Lembrete de domingo** | Aviso às **10h20** se alguma classe ainda não fez a chamada (liga/desliga em Configurações). |
-| **Revista Presente** | Apuração trimestral de frequência e controle da distribuição gratuita de revistas. |
+| **Revista Presente** | Apuração trimestral de frequência, entrega gratuita e controle de pedidos/recebimento de revistas por faixa etária. |
 | **Fundo EBD** | Receitas, despesas, saldo, extrato e prestação de contas, separado das ofertas de chamada e das contribuições históricas. |
 | **Pontuação antiga** | Arquivada: dados preservados em banco, backup e nuvem; telas operacionais retiradas da navegação. |
 | **Membros e classes** | Cadastro completo, aluno especial (inclusão), marca de professor, exclusão com confirmação. |
