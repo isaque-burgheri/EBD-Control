@@ -88,8 +88,7 @@ class RevistaPresenteViewModel(app: Application) : AndroidViewModel(app) {
             val registros = presencas.filter { it.alunoId == aluno.id && it.chamadaId in idsAulas }
             val presentes = registros.count { it.presente }
             val total = registros.size
-            val minimo = kotlin.math.ceil(total * 0.80).toInt()
-            val elegivel = if (aluno.professor) true else total > 0 && presentes >= minimo
+            val elegivel = elegivelRevistaPresente(presentes, total, professor = aluno.professor)
             val revista = revistaPorAluno[aluno.id]
             AlunoRevistaUi(
                 aluno = aluno, classe = classeNome[aluno.classeId].orEmpty(),
