@@ -151,7 +151,7 @@ fun FundoEbdScreen() {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(l.descricao, fontWeight = FontWeight.SemiBold)
-                            Text("${l.categoria} • ${l.forma} • ${l.origem}",
+                            Text("${l.categoria} • ${formatarData(l.dataCompetencia)} • ${l.forma} • ${l.origem}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
