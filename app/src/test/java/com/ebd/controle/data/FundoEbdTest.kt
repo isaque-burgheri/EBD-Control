@@ -126,4 +126,21 @@ class FundoEbdTest : BaseBancoTest() {
         assertEquals(18, restaurado.quantidade)
     }
 
+    @Test
+    fun backupVersaoCincoContinuaRestauravelSemPedidosDeRevistas() = runBlocking {
+        val origem = Celular()
+        origem.repo.salvarLancamentoFundo(
+            LancamentoFundo(
+                tipo = FUNDO_RECEITA, categoria = "Oferta", descricao = "Oferta EBD",
+                valorCentavos = 2500, dataCompetencia = 7000, dataLancamento = 7000
+            )
+        )
+        val legado = org.json.JSONObject(exportarBackup(origem.repo))
+        legado.put("versao", 5)
+        legado.remove("pedidosRevistas")
+        val dados = lerBackup(legado.toString())
+        assertEquals(1, dados.lancamentosFundo.size)
+        assertEquals(0, dados.pedidosRevistas.size)
+    }
+
 }
