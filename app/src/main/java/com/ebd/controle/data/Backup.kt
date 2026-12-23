@@ -178,7 +178,7 @@ private val TABELAS_V5 = TABELAS_V4 + "lancamentosFundo"
 private fun validarBackup(root: JSONObject, exigirClasses: Boolean) {
     if (!root.has("versao")) {
         throw BackupInvalidoException(
-            "Este arquivo não é um backup do EBD Controle (falta o campo \"versao\")."
+            "Este arquivo não é um backup do EBD Presente (falta o campo \"versao\")."
         )
     }
     val versao = root.optInt("versao", 0)
