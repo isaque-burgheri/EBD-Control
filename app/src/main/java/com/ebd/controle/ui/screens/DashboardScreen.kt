@@ -32,6 +32,7 @@ import androidx.navigation.NavController
 import com.ebd.controle.data.formatarData
 import com.ebd.controle.data.formatarMoeda
 import com.ebd.controle.ui.DashboardViewModel
+import com.ebd.controle.ui.FundoEbdViewModel
 import com.ebd.controle.ui.components.Kicker
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.AccountBalanceWallet
@@ -50,6 +51,8 @@ import java.util.Calendar
 fun DashboardScreen(nav: NavController) {
     val vm: DashboardViewModel = viewModel()
     val s by vm.state.collectAsStateWithLifecycle()
+    val fundoVm: FundoEbdViewModel = viewModel()
+    val fundo by fundoVm.estado.collectAsStateWithLifecycle()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -68,6 +71,8 @@ fun DashboardScreen(nav: NavController) {
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Numero(formatarMoeda(s.ofertasMes), "Ofertas do mês", Modifier.padding(vertical = 12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Numero(formatarMoeda(fundo.saldo / 100.0), "Saldo do Fundo EBD", Modifier.padding(vertical = 12.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
