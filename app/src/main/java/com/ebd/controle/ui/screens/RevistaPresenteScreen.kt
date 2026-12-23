@@ -109,7 +109,7 @@ fun RevistaPresenteScreen() {
                     Text("Novo pedido")
                 }
             }
-            Text("Registre a quantidade por faixa etária, o custo e o fornecedor. Atualize o status quando o pedido for feito e quando as revistas chegarem.",
+            Text("Registre a quantidade por faixa etária, o custo e o fornecedor. Atualize o status quando o pedido for feito e quando as revistas chegarem. O pedido não lança despesa automaticamente; registre a saída no Fundo EBD quando houver pagamento.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (estado.pedidos.isEmpty()) {
