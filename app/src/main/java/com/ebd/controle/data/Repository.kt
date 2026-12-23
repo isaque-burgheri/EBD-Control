@@ -21,6 +21,7 @@ class Repository(private val db: AppDatabase) {
     private val pontoDao = db.pontoLancamentoDao()
     private val visitanteDao = db.visitanteDao()
     private val contribuicaoDao = db.contribuicaoDao()
+    private val fundoDao = db.lancamentoFundoDao()
 
     private fun novoUid() = UUID.randomUUID().toString()
 
@@ -49,7 +50,8 @@ class Repository(private val db: AppDatabase) {
             criterioDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
             pontoDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
             visitanteDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
-            contribuicaoDao.todasIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L
+            contribuicaoDao.todasIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L,
+            fundoDao.todosIncl().maxOfOrNull { it.updatedAt ?: 0L } ?: 0L
         )
         ultimoCarimbo.updateAndGet { maxOf(it, maior) }
     }
@@ -352,6 +354,34 @@ class Repository(private val db: AppDatabase) {
         if (existente == null) contribuicaoDao.inserir(linha) else contribuicaoDao.atualizar(linha)
     }
 
+    // ---------------- Fundo EBD ----------------
+    val lancamentosFundo = fundoDao.observarTodos()
+
+    suspend fun salvarLancamentoFundo(l: LancamentoFundo): Long {
+        require(l.tipo == FUNDO_RECEITA || l.tipo == FUNDO_DESPESA) { "Tipo de lançamento inválido." }
+        require(l.valorCentavos > 0L) { "Informe um valor maior que zero." }
+        require(l.categoria.isNotBlank()) { "Informe a categoria." }
+        val t = agora()
+        val uid = l.uid ?: novoUid()
+        return if (l.id == 0L) {
+            fundoDao.inserir(l.copy(uid = uid, updatedAt = t, deleted = false))
+        } else {
+            fundoDao.atualizar(l.copy(uid = uid, updatedAt = t, deleted = false))
+            l.id
+        }
+    }
+
+    suspend fun estornarLancamentoFundo(l: LancamentoFundo) {
+        fundoDao.atualizar(l.copy(deleted = true, updatedAt = agora()))
+    }
+
+    suspend fun resumoFundo(): Pair<Long, Long> {
+        val ativos = fundoDao.listarTodos()
+        val receitas = ativos.filter { it.tipo == FUNDO_RECEITA }.sumOf { it.valorCentavos }
+        val despesas = ativos.filter { it.tipo == FUNDO_DESPESA }.sumOf { it.valorCentavos }
+        return receitas to despesas
+    }
+
     // ---------------- Visitantes ----------------
     val visitantes = visitanteDao.observarTodos()
     suspend fun listarVisitantes() = visitanteDao.listarTodos()
@@ -386,7 +416,8 @@ class Repository(private val db: AppDatabase) {
         revistasAlunos = revistaAlunoDao.todosIncl(),
         criterios = criterioDao.todosIncl(),
         pontos = pontoDao.todosIncl(),
-        contribuicoes = contribuicaoDao.todasIncl()
+        contribuicoes = contribuicaoDao.todasIncl(),
+        lancamentosFundo = fundoDao.todosIncl()
     )
 
     /**
@@ -407,6 +438,7 @@ class Repository(private val db: AppDatabase) {
         d.criterios.forEach { criterioDao.inserir(it) }
         d.pontos.forEach { pontoDao.inserir(it) }
         d.contribuicoes.forEach { contribuicaoDao.inserir(it) }
+        d.lancamentosFundo.forEach { fundoDao.inserir(it) }
     }
 
     /** Apaga TODOS os dados (restauração de backup / inicializar pela nuvem). */
@@ -414,7 +446,7 @@ class Repository(private val db: AppDatabase) {
         presencaDao.deletarTudo(); chamadaDao.deletarTudo(); visitanteDao.deletarTudo()
         revistaAlunoDao.deletarTudo()
         pontoDao.deletarTudo(); criterioDao.deletarTudo()
-        contribuicaoDao.deletarTudo()
+        contribuicaoDao.deletarTudo(); fundoDao.deletarTudo()
         alunoDao.deletarTudo(); classeDao.deletarTudo()
     }
 
@@ -432,11 +464,11 @@ class Repository(private val db: AppDatabase) {
             RetratoDoBanco(
                 classeDao.todosIncl(), alunoDao.todosIncl(), chamadaDao.todosIncl(),
                 presencaDao.todosIncl(), revistaAlunoDao.todosIncl(), criterioDao.todosIncl(),
-                pontoDao.todosIncl(), visitanteDao.todosIncl(), contribuicaoDao.todasIncl()
+                pontoDao.todosIncl(), visitanteDao.todosIncl(), contribuicaoDao.todasIncl(), fundoDao.todosIncl()
             )
         }
         val cls = r.cls; val alu = r.alu; val cha = r.cha; val pre = r.pre; val rev = r.rev
-        val cri = r.cri; val pts = r.pts; val vis = r.vis; val ctb = r.ctb
+        val cri = r.cri; val pts = r.pts; val vis = r.vis; val ctb = r.ctb; val fundo = r.fundo
 
         val uidClasse = cls.associate { it.id to (it.uid ?: "") }
         val uidAluno = alu.associate { it.id to (it.uid ?: "") }
@@ -496,6 +528,14 @@ class Repository(private val db: AppDatabase) {
                 .put("uid", it.uid).put("alunoUid", uidAluno[it.alunoId] ?: "")
                 .put("criterioUid", uidCriterio[it.criterioId] ?: "")
                 .put("data", it.data).put("pontos", it.pontos).put("quantidade", it.quantidade)
+                .put("updatedAt", it.updatedAt ?: 0L).put("deleted", b(it.deleted))) }
+        })
+        root.put("lancamentosFundo", JSONArray().apply {
+            fundo.forEach { put(JSONObject()
+                .put("uid", it.uid).put("tipo", it.tipo).put("categoria", it.categoria)
+                .put("descricao", it.descricao).put("valorCentavos", it.valorCentavos)
+                .put("dataCompetencia", it.dataCompetencia).put("dataLancamento", it.dataLancamento)
+                .put("forma", it.forma).put("origem", it.origem).put("observacao", it.observacao)
                 .put("updatedAt", it.updatedAt ?: 0L).put("deleted", b(it.deleted))) }
         })
         root.put("contribuicoes", JSONArray().apply {
@@ -631,6 +671,23 @@ class Repository(private val db: AppDatabase) {
             else if (rUpd > (local.updatedAt ?: 0L)) pontoDao.atualizar(dados2.copy(id = local.id))
         }
 
+        // FUNDO EBD
+        eachObj(dados.optJSONArray("lancamentosFundo")) { o ->
+            val uid = jStr(o, "uid"); if (uid.isBlank()) return@eachObj
+            val rUpd = jLong(o, "updatedAt"); val rDel = jBool(o, "deleted")
+            val local = fundoDao.porUid(uid)
+            val linha = LancamentoFundo(
+                tipo = jStr(o, "tipo"), categoria = jStr(o, "categoria"),
+                descricao = jStr(o, "descricao"), valorCentavos = jLong(o, "valorCentavos"),
+                dataCompetencia = jLong(o, "dataCompetencia"), dataLancamento = jLong(o, "dataLancamento"),
+                forma = jStr(o, "forma").ifBlank { FUNDO_DINHEIRO },
+                origem = jStr(o, "origem"), observacao = jStr(o, "observacao"),
+                uid = uid, updatedAt = rUpd, deleted = rDel
+            )
+            if (local == null) fundoDao.inserir(linha)
+            else if (rUpd > (local.updatedAt ?: 0L)) fundoDao.atualizar(linha.copy(id = local.id))
+        }
+
         // CONTRIBUIÇÕES DOS PROFESSORES
         eachObj(dados.optJSONArray("contribuicoes")) { o ->
             val uid = jStr(o, "uid"); if (uid.isBlank()) return@eachObj
@@ -706,5 +763,5 @@ private fun jDouble(o: JSONObject, k: String): Double = when (val v = o.opt(k)) 
 private class RetratoDoBanco(
     val cls: List<Classe>, val alu: List<Aluno>, val cha: List<Chamada>, val pre: List<Presenca>,
     val rev: List<RevistaAluno>, val cri: List<CriterioPontuacao>, val pts: List<PontoLancamento>,
-    val vis: List<Visitante>, val ctb: List<ContribuicaoProfessor>
+    val vis: List<Visitante>, val ctb: List<ContribuicaoProfessor>, val fundo: List<LancamentoFundo>
 )
