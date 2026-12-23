@@ -10,8 +10,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(
     entities = [Classe::class, Aluno::class, Chamada::class, Presenca::class,
         RevistaAluno::class, CriterioPontuacao::class, PontoLancamento::class,
-        Visitante::class, ContribuicaoProfessor::class, LancamentoFundo::class],
-    version = 11,
+        Visitante::class, ContribuicaoProfessor::class, LancamentoFundo::class, PedidoRevista::class],
+    version = 12,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -25,6 +25,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun visitanteDao(): VisitanteDao
     abstract fun contribuicaoDao(): ContribuicaoProfessorDao
     abstract fun lancamentoFundoDao(): LancamentoFundoDao
+    abstract fun pedidoRevistaDao(): PedidoRevistaDao
 
     companion object {
         /**
@@ -32,7 +33,7 @@ abstract class AppDatabase : RoomDatabase() {
          * companion. Serve para carimbar a origem do arquivo de backup; mantenha os dois
          * em sincronia ao subir o esquema.
          */
-        const val VERSAO_ESQUEMA = 11
+        const val VERSAO_ESQUEMA = 12
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -238,6 +239,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+
+        /** Migração 11 -> 12: adiciona o controle de pedidos e recebimentos de revistas. */
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `pedidos_revistas` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`ano` INTEGER NOT NULL, `trimestre` INTEGER NOT NULL, " +
+                        "`faixaEtaria` TEXT NOT NULL, `quantidade` INTEGER NOT NULL, " +
+                        "`valorUnitarioCentavos` INTEGER NOT NULL, `fornecedor` TEXT NOT NULL DEFAULT '', " +
+                        "`status` TEXT NOT NULL DEFAULT 'PLANEJADO', `dataPedido` INTEGER NOT NULL DEFAULT 0, " +
+                        "`dataRecebimento` INTEGER, `observacao` TEXT NOT NULL DEFAULT '', " +
+                        "`uid` TEXT, `updatedAt` INTEGER, `deleted` INTEGER)"
+                )
+            }
+        }
+
         /**
          * Critérios padrão, para o app abrir usável sem depender da nuvem.
          *
@@ -289,7 +307,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "ebd-controle.db"
                 ).addMigrations(
                     MIGRATION_1_2, MIGRATION_4_5, MIGRATION_5_6,
-                    MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11
+                    MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12
                 )
                     // Numa instalação limpa o Room cria o esquema direto na versão atual
                     // e NÃO roda migração nenhuma. Sem este callback, os critérios (que
