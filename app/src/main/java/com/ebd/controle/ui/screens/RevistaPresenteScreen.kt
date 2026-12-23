@@ -50,22 +50,15 @@ fun RevistaPresenteScreen() {
                         IndicadorRevista("Entregues", estado.entregues.toString(), Modifier.weight(1f))
                         IndicadorRevista("Professores", estado.professores.size.toString(), Modifier.weight(1f))
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Planejamento inicial: reservar ${estado.professores.size} revistas para professores e até ${estado.elegiveis} para alunos.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
-            Text("Alunos", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Text("Critério inicial: pelo menos 80% de presença nas aulas válidas do trimestre. Cada ausência conta normalmente.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (estado.alunos.isEmpty()) {
-            item { Text("Nenhum aluno ativo cadastrado.") }
-        } else {
-            items(estado.alunos, key = { it.aluno.id }) { item ->
-                CartaoRevista(item, onEntrega = { vm.registrarEntrega(item.aluno.id) })
-            }
-        }
-        item {
-            Text("Professores", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Text("Todos recebem gratuitamente, independentemente da frequência.",
+            Text("Professores — reserva prioritária", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text("Todos recebem gratuitamente, independentemente da frequência. Reserve estas revistas antes da distribuição aos alunos.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (estado.professores.isEmpty()) {
@@ -73,6 +66,18 @@ fun RevistaPresenteScreen() {
         } else {
             items(estado.professores, key = { "prof-${it.aluno.id}" }) { item ->
                 CartaoRevista(item, onEntrega = { vm.registrarEntrega(item.aluno.id) }, professor = true)
+            }
+        }
+        item {
+            Text("Alunos", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text("Critério inicial: pelo menos 80% de presença nas aulas válidas do trimestre. Cada ausência conta normalmente. A apuração é privada e não cria ranking.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (estado.alunos.isEmpty()) {
+            item { Text("Nenhum aluno ativo cadastrado.") }
+        } else {
+            items(estado.alunos, key = { it.aluno.id }) { item ->
+                CartaoRevista(item, onEntrega = { vm.registrarEntrega(item.aluno.id) })
             }
         }
     }
