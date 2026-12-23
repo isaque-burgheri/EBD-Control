@@ -16,7 +16,7 @@ Já implementado nesta branch:
 - Cálculo trimestral de 80% para Revista Presente, professores sempre elegíveis e tela de controle de entrega.
 - Indicadores de frequência, novos alunos (primeira presença registrada) e permanência (presença em trimestres consecutivos).
 - Prestação de contas compartilhável com totais e resumo por categoria, com filtros mensais e trimestrais.
-- Controle persistente de pedidos de revistas por trimestre/faixa etária, com status planejado, pedido e recebido.
+- Controle persistente de pedidos de revistas por trimestre/faixa etária, com status planejado, pedido e recebido (Room 12, backup v6 e sincronização).
 - Pontuação fora da navegação, com tabelas antigas mantidas.
 
 Próximas entregas:
