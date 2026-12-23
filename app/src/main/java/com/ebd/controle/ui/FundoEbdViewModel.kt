@@ -34,8 +34,10 @@ class FundoEbdViewModel(app: Application) : AndroidViewModel(app) {
         tipo: String, categoria: String, descricao: String, valor: String,
         forma: String, origem: String, observacao: String
     ): Boolean {
-        val centavos = valor.trim().replace(".", "").replace(",", ".").toBigDecimalOrNull()
-            ?.movePointRight(2)?.toLong() ?: return false
+        val texto = valor.trim().replace("R$", "").replace(" ", "")
+        val normalizado = if (texto.contains(",")) texto.replace(".", "").replace(",", ".") else texto
+        val centavos = normalizado.toBigDecimalOrNull()
+            ?.movePointRight(2)?.setScale(0, java.math.RoundingMode.HALF_UP)?.toLong() ?: return false
         if (centavos <= 0L || categoria.isBlank() || descricao.isBlank()) return false
         viewModelScope.launch {
             repo.salvarLancamentoFundo(
