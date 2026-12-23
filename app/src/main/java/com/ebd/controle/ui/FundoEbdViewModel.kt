@@ -32,7 +32,7 @@ class FundoEbdViewModel(app: Application) : AndroidViewModel(app) {
 
     fun salvar(
         tipo: String, categoria: String, descricao: String, valor: String,
-        forma: String, origem: String, observacao: String
+        forma: String, origem: String, observacao: String, dataCompetencia: Long
     ): Boolean {
         val texto = valor.trim().replace("R$", "").replace(" ", "")
         val normalizado = if (texto.contains(",")) texto.replace(".", "").replace(",", ".") else texto
@@ -44,7 +44,7 @@ class FundoEbdViewModel(app: Application) : AndroidViewModel(app) {
             repo.salvarLancamentoFundo(
                 LancamentoFundo(
                     tipo = tipo, categoria = categoria.trim(), descricao = descricao.trim(),
-                    valorCentavos = centavos, dataCompetencia = System.currentTimeMillis(),
+                    valorCentavos = centavos, dataCompetencia = dataCompetencia,
                     dataLancamento = System.currentTimeMillis(), forma = forma,
                     origem = origem.trim(), observacao = observacao.trim()
                 )
