@@ -71,12 +71,17 @@ class FundoEbdTest : BaseBancoTest() {
                 dataCompetencia = 5000, dataLancamento = 5000
             )
         )
+        celular.repo.salvarPedidoRevista(
+            PedidoRevista(ano = 2027, trimestre = 1, faixaEtaria = "Adultos",
+                quantidade = 10, valorUnitarioCentavos = 1200)
+        )
         val payload = celular.repo.montarPayloadSync()
         val lista = payload.getJSONArray("lancamentosFundo")
         assertEquals(1, lista.length())
         assertEquals(5000L, lista.getJSONObject(0).getLong("valorCentavos"))
         val pedidos = payload.getJSONArray("pedidosRevistas")
-        assertEquals(0, pedidos.length())
+        assertEquals(1, pedidos.length())
+        assertEquals(10, pedidos.getJSONObject(0).getInt("quantidade"))
     }
     @Test
     fun backupVersaoQuatroContinuaRestauravelSemLancarMovimentos() = runBlocking {
